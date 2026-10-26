@@ -37,22 +37,31 @@ cp "$REPO/configs/generic/cache.env" "$REPO/configs/generic/cache.env.local"
 
 ## 3. 固定模型身份
 
-`KVP_MODEL_REVISION` 必须是所用权重的完整 40 位十六进制提交 SHA。
-在线获取不会下载任何内容：
+**一条命令填好并核验全部必填身份字段**
+（`KVP_MODEL_REVISION`、`KVP_TOKENIZER_REVISION`、`KVP_CHAT_TEMPLATE_DIGEST`）：
 
 ```bash
-curl -fsSL https://huggingface.co/api/models/XiaomiMiMo/MiMo-V2.6-Pro-MOPD \
-  | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])'
+bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
 ```
 
-将结果（恰好 40 个十六进制字符）粘贴到
-`"$REPO/configs/mimo-v2.6-pro/identity.env"` 中的 `KVP_MODEL_REVISION=` 一行。
+从磁盘上实际存在的文件（权重索引、分词器文件、按单一文档化算法处理的聊天模板）
+派生确定性指纹，直接写入 `configs/mimo-v2.6-pro/identity.env`；脚本最后
+核验写入结果（缓存命名空间必须能计算）。无需手动粘贴。如果退出码非零，
+说明身份未就绪 —— 请阅读其消息。
+
+已经在追踪上游提交 SHA？先设置它，只派生其余字段：
+
+```bash
+export KVP_MODEL_REVISION="$(curl -fsSL https://huggingface.co/api/models/XiaomiMiMo/MiMo-V2.6-Pro-MOPD | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')"
+bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
+```
 
 ## 4. 安装 LMCache CLI
 
 ```bash
 python3 -m venv ~/.venvs/lmcache
-~/.venvs/lmcache/bin/pip install --upgrade pip lmcache
+~/.venvs/lmcache/bin/pip install --upgrade pip
+~/.venvs/lmcache/bin/pip install -r "$REPO/requirements-lmcache.txt"
 export PATH="$HOME/.venvs/lmcache/bin:$PATH"
 ```
 

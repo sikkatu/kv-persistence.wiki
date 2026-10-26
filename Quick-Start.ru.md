@@ -40,22 +40,34 @@ NVMe для кэша. Оставьте как есть, если NVMe на ме�
 
 ## 3. Фиксируем идентичность модели
 
-`KVP_MODEL_REVISION` — ровно 40-символьный SHA коммита используемых весов.
-Онлайн-получение ничего не скачивает:
+**Одна команда заполняет И проверяет ВСЕ обязательные поля идентичности**
+(`KVP_MODEL_REVISION`, `KVP_TOKENIZER_REVISION`, `KVP_CHAT_TEMPLATE_DIGEST`):
 
 ```bash
-curl -fsSL https://huggingface.co/api/models/XiaomiMiMo/MiMo-V2.6-Pro-MOPD \
-  | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])'
+bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
 ```
 
-Вставьте результат (ровно 40 hex-символов) в строку `KVP_MODEL_REVISION=` файла
-`"$REPO/configs/mimo-v2.6-pro/identity.env"`.
+Детерминированные отпечатки выводятся из реально лежащих файлов (индекс весов,
+файлы токенизатора, чат-шаблон по единому документированному алгоритму) и
+сразу записываются в `configs/mimo-v2.6-pro/identity.env`; в конце скрипт
+проверяет записанную конфигурацию (пространство кэша должно вычислиться).
+Ручной вставки нет. Если выход ненулевой — идентичность не готова, читайте
+сообщение.
+
+Уже отслеживаете upstream-коммит SHA? Задайте его сначала — выводятся только
+оставшиеся поля:
+
+```bash
+export KVP_MODEL_REVISION="$(curl -fsSL https://huggingface.co/api/models/XiaomiMiMo/MiMo-V2.6-Pro-MOPD | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')"
+bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
+```
 
 ## 4. Устанавливаем LMCache CLI
 
 ```bash
 python3 -m venv ~/.venvs/lmcache
-~/.venvs/lmcache/bin/pip install --upgrade pip lmcache
+~/.venvs/lmcache/bin/pip install --upgrade pip
+~/.venvs/lmcache/bin/pip install -r "$REPO/requirements-lmcache.txt"
 export PATH="$HOME/.venvs/lmcache/bin:$PATH"
 ```
 

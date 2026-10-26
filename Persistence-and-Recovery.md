@@ -21,6 +21,28 @@ After each restart of the same prompt, ALL of the following must hold:
 
 A speedup alone does NOT satisfy the milestone.
 
+## Strict protocol (v2) — what `test-recovery.sh` enforces
+
+The reviewed protocol, implemented mechanically in `scripts/test-recovery.sh`
+(its PASS/FAIL is a machine verdict — exit code 0 only when every check holds):
+
+1. **Log-position markers** — a byte offset into `lmcache-server.log` is taken
+   BEFORE each request; only events appended after that marker count as
+   evidence for that scenario. Nothing from earlier runs can leak in.
+2. **Store-before-restart** — the warm request must demonstrably WRITE blocks to
+   the L2 store (directory bytes increase + store log events). No pre-stored
+   data means later "recovery" proves nothing and the test FAILS.
+3. **L2 vs L1 distinction** — after each restart the test requires log events
+   of reads FROM THE DISK tier (not generic "Retrieved" lines that could be RAM
+   hits). `cached_tokens > 0` alone is explicitly NOT accepted.
+4. **Hard-fail readiness** — if the API does not return within the wait budget
+   after a restart, the test FAILS immediately; it never continues on a dead
+   service.
+5. **Alternative explanations excluded** — reuse with zero post-restart L2 read
+   events is classified as RAM/prefix-cache only and marked a failure.
+6. **Machine verdict** — `PASS` ⇒ exit 0; any failed check ⇒ `FAIL` with exit 1
+   and a `failures.txt` listing each reason.
+
 ## Scenario A — vLLM restarts, cache service stays up
 
 ```bash

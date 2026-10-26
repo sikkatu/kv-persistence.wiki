@@ -39,22 +39,34 @@ line to the NVMe path. `KVP_CACHE_BUDGET_GB` (default 750) is the hard budget.
 
 ## 3. Pin the model identity
 
-`KVP_MODEL_REVISION` must be the exact 40-hex commit SHA of the served weights.
-Fetching it downloads nothing:
+**One command fills and verifies ALL mandatory identity fields**
+(`KVP_MODEL_REVISION`, `KVP_TOKENIZER_REVISION`, `KVP_CHAT_TEMPLATE_DIGEST`):
 
 ```bash
-curl -fsSL https://huggingface.co/api/models/XiaomiMiMo/MiMo-V2.6-Pro-MOPD \
-  | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])'
+bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
 ```
 
-Paste the result (exactly 40 hex characters) into `KVP_MODEL_REVISION=` in
-`"$REPO/configs/mimo-v2.6-pro/identity.env"`.
+Deterministic fingerprints are derived from the files actually on disk (weight
+index, tokenizer files, chat template via the single documented algorithm) and
+written straight into `configs/mimo-v2.6-pro/identity.env`; the script ends by
+verifying the written configuration (the cache namespace must compute). No
+manual paste step. If it exits non-zero, the identity is not ready — read its
+message.
+
+Already tracking the upstream commit SHA? Set it first and only the remaining
+fields are derived:
+
+```bash
+export KVP_MODEL_REVISION="$(curl -fsSL https://huggingface.co/api/models/XiaomiMiMo/MiMo-V2.6-Pro-MOPD | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')"
+bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
+```
 
 ## 4. Install the LMCache CLI
 
 ```bash
 python3 -m venv ~/.venvs/lmcache
-~/.venvs/lmcache/bin/pip install --upgrade pip lmcache
+~/.venvs/lmcache/bin/pip install --upgrade pip
+~/.venvs/lmcache/bin/pip install -r "$REPO/requirements-lmcache.txt"
 export PATH="$HOME/.venvs/lmcache/bin:$PATH"
 ```
 
