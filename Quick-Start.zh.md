@@ -16,8 +16,9 @@
 
 * Debian 主机，配备 4× RTX PRO 6000、Docker、固定的 vLLM 镜像和
   MiMo-V2.6-Pro 本地模型目录。
-* 本地 NVMe 可用空间不少于缓存预算（默认 750 GB；上限 1 TB）。
-* `sikkatu/recipes` 的生产配方已在磁盘上（启动脚本读取其 `tp4.env`；
+* 本地 NVMe 可用空间不少于缓存预算（默认 1.5 TB）；实际边界为固定设备上的可用空间。
+* `sikkatu/recipes` 的生产配方已在磁盘上（kv-persistence 脚本仅使用其
+  `tp4.env.example`（IMAGE 摘要）与 `patches/` + `MANIFEST.sha256`（只读挂载）；
   配方本身不会被修改）。
 
 ## 1. 克隆仓库
@@ -36,7 +37,7 @@ cp "$REPO/configs/generic/cache.env" "$REPO/configs/generic/cache.env.local"
 
 副本中的 `KVP_CACHE_ROOT`（默认 `/var/lib/kv-persistence/l2`）是缓存的 NVMe
 路径。若 NVMe 就在该位置，保持默认；否则将这一行改为 NVMe 路径。
-`KVP_CACHE_BUDGET_GB`（默认 750）是硬性预算。
+`KVP_CACHE_BUDGET_GB`（默认 1500）是硬性预算。
 
 ## 3. 固定模型身份
 
@@ -125,7 +126,7 @@ bash "$REPO/scripts/start-cache.sh"
 
 ```bash
 cd "$REPO"
-export IMAGE="$(grep -m1 -E '^\s*#?\s*IMAGE=' "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit/tp4.env.example" | sed 's/^[^=]*=//; s/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//; s/"//g')"
+export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
 export MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD"
 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
@@ -136,13 +137,19 @@ bash "$REPO/scripts/run-vllm-with-persist.sh"
 ## 8. 验证
 
 ```bash
-bash "$REPO/scripts/test-recovery.sh"
+bash "$REPO/scripts/verify-engine-identity.sh"   # 必需门禁：引擎配置 == identity 固定值
+bash "$REPO/scripts/test-recovery.sh"            # 验收：PASS / INCONCLUSIVE / FAIL (exit 0/5/1)
 ```
 
-预热 → 重启 vLLM → 重新发送；然后预热 → 重启两个服务 → 重新发送。
-脚本将各阶段的 `cached_tokens` 和恢复证据输出到 `benchmarks/results/`。
-磁盘恢复的证明是：每次重启后 `cached_tokens > 0` **加上**缓存日志中的
-`Retrieved` 行 —— 仅凭速度提升不算证明。
+`test-recovery.sh` 在接触缓存**之前**先调用 `verify-engine-identity.sh`：如果任一 identity
+固定值与运行中引擎不符，拒绝复用缓存（exit 4）。如果无法验证某个值（例如 `KVP_MODEL_DIR`
+未设置），结果为 **INCONCLUSIVE**（exit 5）——绝不悄悄 PASS。物理 NVMe 检查通过
+`KVP_CACHE_DEVICE` 进行；在 `cache.env.local` 中设置它后 PASS 才可达。
+
+预热 → 重启 vLLM → 重新发送；预热 → 重启两个服务 → 重新发送。脚本按阶段输出
+`cached_tokens` 和恢复证据到 `benchmarks/results/`。磁盘恢复的证明是每次重启后
+`cached_tokens > 0` 加上缓存日志中的 L2/磁盘读取事件，并有物理 NVMe 读取计数器佐证 ——
+单凭速度绝不作为证据。
 
 ## 下一步
 

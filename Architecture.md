@@ -35,7 +35,7 @@ L2 persistent tier: nixl_store_dynamic / POSIX  →  NVMe (KVP_CACHE_ROOT)
 
 Only this LMCache L2 adapter family is documented with persist/recover semantics:
 files are opened per operation (no pre-allocated registry that dies with the process,
-no fd-count limit at 750 GB scale), and a lookup miss falls through to the
+no fd-count limit at 1.5 TB scale), and a lookup miss falls through to the
 deterministic file on disk. `nixl_store` (the pre-allocated variant) does not
 document restart recovery. POSIX backend is chosen deliberately — the simplest
 reliable NVMe path — before any GDS/hybrid exoticism is considered.

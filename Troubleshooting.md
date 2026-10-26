@@ -59,14 +59,14 @@ Check in order:
 ## Disk full / rejected stores
 
 `free_bytes: 0` in the report, or the adapter logs rejections at the hard cap — raise
-`KVP_CACHE_BUDGET_GB` (respects the 1 TB ceiling) or purge old namespaces explicitly.
+`KVP_CACHE_BUDGET_GB` (respects the the real bound is free space on the pinned NVMe) or purge old namespaces explicitly.
 Never delete individual files inside the cache root while the service runs.
 
 ## Eviction seems too eager (or not eager enough)
 
 Raise `KVP_EVICT_TRIGGER_WATERMARK` (start later) or tune `KVP_EVICT_RATIO`
 (reclaim more per cycle). Verify with a tiny isolated budget before expecting
-effects at 750 GB scale. `evictions`/`reclaimed_bytes` in the status report show
+effects at 1.5 TB scale. `evictions`/`reclaimed_bytes` in the status report show
 the actual regime.
 
 ## Little reuse of a returned cache (everything looks cold)

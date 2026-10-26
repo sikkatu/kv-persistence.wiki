@@ -18,9 +18,11 @@ nothing has to be added.
 
 * Debian host with the 4× RTX PRO 6000, Docker, the pinned vLLM image and the
   local model directory of MiMo-V2.6-Pro.
-* Local NVMe with at least the cache budget free (default 750 GB; 1 TB ceiling).
+* Local NVMe with at least the cache budget free (default 1.5 TB); the real
+  bound is free space on the pinned device.
 * The production recipe of `sikkatu/recipes` available on disk (the launcher
-  reads its own `tp4.env`; nothing in the recipe is modified).
+  uses from it only `tp4.env.example` (the `IMAGE` digest) and `patches/` +
+  `MANIFEST.sha256` (mounted read-only); the recipe itself is never modified).
 
 ## 1. Get the repository
 
@@ -38,7 +40,7 @@ cp "$REPO/configs/generic/cache.env" "$REPO/configs/generic/cache.env.local"
 
 `KVP_CACHE_ROOT` in the copy (default `/var/lib/kv-persistence/l2`) is the NVMe
 path for the cache. Keep it unless your NVMe lives elsewhere; then edit that one
-line to the NVMe path. `KVP_CACHE_BUDGET_GB` (default 750) is the hard budget.
+line to the NVMe path. `KVP_CACHE_BUDGET_GB` (default 1500) is the hard budget.
 
 ## 3. Pin the model identity
 
@@ -134,7 +136,7 @@ Preconditions for this step (all three required):
 
 ```bash
 cd "$REPO"
-export IMAGE="$(grep -m1 -E '^\s*#?\s*IMAGE=' "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit/tp4.env.example" | sed 's/^[^=]*=//; s/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//; s/"//g')"
+export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
 export MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD"
 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
@@ -145,14 +147,21 @@ KV connector. Recipe patches are checksum-verified and mounted read-only.
 ## 8. Verify
 
 ```bash
-bash "$REPO/scripts/test-recovery.sh"
+bash "$REPO/scripts/verify-engine-identity.sh"   # mandatory gate: engine-config == identity pins
+bash "$REPO/scripts/test-recovery.sh"            # acceptance: PASS / INCONCLUSIVE / FAIL (exit 0/5/1)
 ```
 
+`test-recovery.sh` invokes `verify-engine-identity.sh` BEFORE touching the cache: if any
+identity pin disagrees with the running engine, cache reuse is refused (exit 4). If a value
+cannot be verified (e.g. `KVP_MODEL_DIR` unset), the run is **INCONCLUSIVE** (exit 5) —
+never a silent PASS. The physical-NVMe check uses `KVP_CACHE_DEVICE`; set it in
+`cache.env.local` so PASS is achievable.
+
 Warm → restart vLLM → re-send, then warm → restart both services → re-send. The
-run prints per-phase `cached_tokens` and retrieval evidence into
-`benchmarks/results/`. Disk-backed recovery is proven by
-`cached_tokens > 0` plus `Retrieved` lines in the cache log after each restart —
-speed alone is not accepted as proof.
+run prints per-phase `cached_tokens` and retrieval evidence into `benchmarks/results/`.
+Disk-backed recovery is proven by `cached_tokens > 0` plus L2/disk read events in the cache log
+after each restart, corroborated by physical NVMe read counters — speed alone is never
+accepted as proof.
 
 ## Next
 

@@ -10,7 +10,7 @@ the files (handy for one-off overrides). Site-local edits go in
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `KVP_CACHE_BUDGET_GB` | `750` | Hard cap of the persistent cache in GB. Physical ceiling 1 TB — the rest of the disk is for OS, models and headroom. |
+| `KVP_CACHE_BUDGET_GB` | `1500` | Hard cap of the persistent cache in GB (1.5 TB deliberately, frees more prefill history). The real bound is free space on the pinned NVMe device. |
 | `KVP_CACHE_ROOT` | `/var/lib/kv-persistence/l2` | Cache directory. MUST sit on local NVMe; a network mount breaks atomic renames (preflight warns). |
 | `KVP_EVICT_TRIGGER_WATERMARK` | `0.9` | Soft threshold: eviction begins at this fraction of the budget. Distinct from the hard cap. |
 | `KVP_EVICT_RATIO` | `0.1` | How much is reclaimed per eviction cycle (fraction of used capacity). |

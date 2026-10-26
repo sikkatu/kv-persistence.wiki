@@ -10,7 +10,7 @@
 
 | 变量 | 默认值 | 含义 |
 |---|---|---|
-| `KVP_CACHE_BUDGET_GB` | `750` | 持久缓存的硬上限（GB）。物理上限 1 TB —— 磁盘其余空间留给系统、模型和余量。 |
+| `KVP_CACHE_BUDGET_GB` | `1500` | 持久缓存的硬上限（GB，1.5 TB 刻意多留——容纳更多 prefill 历史）。实际边界为固定 NVMe 设备上的可用空间。 |
 | `KVP_CACHE_ROOT` | `/var/lib/kv-persistence/l2` | 缓存目录。必须位于本地 NVMe；网络挂载会破坏原子重命名（预检会警告）。 |
 | `KVP_EVICT_TRIGGER_WATERMARK` | `0.9` | 软阈值：达到预算的该比例时开始淘汰。与硬上限分开。 |
 | `KVP_EVICT_RATIO` | `0.1` | 每个淘汰周期回收的量（已用容量的比例）。 |

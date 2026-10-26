@@ -26,7 +26,7 @@ Chat client → vLLM (TP4) → LMCacheMPConnector → lmcache server (separate p
 
 * **Persistence across restarts** — data survives both a vLLM restart and a full
   cache-service restart (scenarios A and B in [Persistence & Recovery](Persistence-and-Recovery)).
-* **Bounded storage** — hard cap (750 GB default, 1 TB ceiling) with automatic
+* **Bounded storage** — hard cap (1.5 TB default; bound by free space on the pinned NVMe) with automatic
   soft-threshold (90 %) eviction. The cache never wipes itself on startup.
 * **Compatibility namespaces** — model revision, tokenizer, KV dtype and chat
   template are part of the cache key. Incompatible configurations never read each

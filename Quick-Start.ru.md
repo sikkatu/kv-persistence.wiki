@@ -18,10 +18,11 @@
 
 * Debian-хост с 4× RTX PRO 6000, Docker, закреплённый образ vLLM и локальный
   каталог модели MiMo-V2.6-Pro.
-* Локальный NVMe со свободным местом не меньше бюджета кэша (750 ГБ по умолчанию;
-  потолок 1 ТБ).
-* Production-рецепт `sikkatu/recipes` доступен на диске (лаунчер читает его
-  `tp4.env`; в рецепте ничего не изменяется).
+* Локальный NVMe со свободным местом не меньше бюджета кэша (1.5 ТБ по умолчанию;
+  фактическая граница — свободное место на закреплённом устройстве).
+* Production-рецепт `sikkatu/recipes` породный лаунчер позиционируется: скрипты
+  kv-persistence используют из него только `tp4.env.example` (дайджест `IMAGE`) и
+  `patches/` + `MANIFEST.sha256` (монтируются только чтение); сам рецепт не изменяется.
 
 ## 1. Клонируем репозиторий
 
@@ -39,9 +40,9 @@ cp "$REPO/configs/generic/cache.env" "$REPO/configs/generic/cache.env.local"
 
 `KVP_CACHE_ROOT` в копии (по умолчанию `/var/lib/kv-persistence/l2`) — путь на
 NVMe для кэша. Оставьте как есть, если NVMe на месте; если нет — поправьте эту
-строку на путь к NVMe. `KVP_CACHE_BUDGET_GB` (750 по умолчанию) — жёсткий бюджет.
+строку на путь к NVMe. `KVP_CACHE_BUDGET_GB` (1500 по умолчанию) — жёсткий бюджет.
 
-## 3. Фиксируем идентичность модели
+## 3. Идентификация модели (отпечаток)
 
 **Одна команда заполняет И проверяет ВСЕ обязательные поля идентичности**
 (`KVP_MODEL_REVISION`, `KVP_TOKENIZER_REVISION`, `KVP_CHAT_TEMPLATE_DIGEST`):
@@ -85,7 +86,7 @@ export PATH="$HOME/.venvs/lmcache/bin:$PATH"
 новом терминале повторяйте экспорты (`REPO`, `IMAGE`, `MODEL_DIR`, `PATH`) —
 переменные shell не переживают смену терминала. Если wheel
 не совпадает с ABI образа (ошибки импорта), см. [Устранение неполадок](Troubleshooting.ru) —
-запасной путь запускает `lmcache server` из самого закреплённого образа.
+запасной вариант запускает `lmcache server` из самого закреплённого образа.
 
 ## 5. Предварительная проверка
 
@@ -137,7 +138,7 @@ bash "$REPO/scripts/start-cache.sh"
 
 ```bash
 cd "$REPO"
-export IMAGE="$(grep -m1 -E '^\s*#?\s*IMAGE=' "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit/tp4.env.example" | sed 's/^[^=]*=//; s/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//; s/"//g')"
+export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
 export MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD"
 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
@@ -149,17 +150,24 @@ KV-коннектор. Патчи рецепта проверяются по к�
 ## 8. Проверяем
 
 ```bash
-bash "$REPO/scripts/test-recovery.sh"
+bash "$REPO/scripts/verify-engine-identity.sh"   # обязательный барьер: конфиг движка == пины identity
+bash "$REPO/scripts/test-recovery.sh"            # приёмка: PASS / INCONCLUSIVE / FAIL (exit 0/5/1)
 ```
 
-Разогрев → рестарт vLLM → повторная отправка; затем разогрев → рестарт обоих
-сервисов → повторная отправка. Скрипт пишет `cached_tokens` и признаки
-восстановления по фазам в `benchmarks/results/`. Доказательство дискового
-восстановления — `cached_tokens > 0` ПЛЮС строки `Retrieved` в логе кэша после
-каждого рестарта; одного ускорения как доказательства недостаточно.
+`test-recovery.sh` вызывает `verify-engine-identity.sh` ДО любого обращения к кэшу: если какой-либо
+пин identity расходится с запущенным движком, переиспользование кэша отклоняется (exit 4). Если
+значение нельзя проверить (например `KVP_MODEL_DIR` не задан), прогон считается **INCONCLUSIVE**
+(exit 5) — никогда тихим PASS. Физическая проверка NVMe идёт через `KVP_CACHE_DEVICE`; задайте
+его в `cache.env.local`, чтобы PASS был достижим.
+
+Разогрев → рестарт vLLM → повторная отправка; затем разогрев → рестарт обоих сервисов → повторная
+отправка. Скрипт выводит фазовые `cached_tokens` и доказательства восстановления в
+`benchmarks/results/`. Доказательство дискового восстановления — `cached_tokens > 0` плюс события
+чтения из L2/диска в логе кэша после каждого рестарта, что подтверждается физическими счётчиками
+чтения NVMe — одного ускорения как доказательства никогда не принимается.
 
 ## Дальше
 
-* [Конфигурация](Configuration.ru) — ручки настройки
+* [Конфигурация](Configuration.ru) — параметры настройки
 * [Интеграция с рецептами](Recipes-Integration.ru) — включение через `KV_PERSIST=1` в рецепте
 * [Устранение неполадок](Troubleshooting.ru) — если что-то не так

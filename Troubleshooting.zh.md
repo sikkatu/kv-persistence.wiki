@@ -57,13 +57,13 @@ docker run --rm --entrypoint lmcache "$IMAGE" server --help
 ## 磁盘满 / 写入被拒
 
 报告中 `free_bytes: 0`，或适配器在硬上限处记录拒绝 ——提高
-`KVP_CACHE_BUDGET_GB`（遵守 1 TB 上限），或显式清理旧命名空间。
+`KVP_CACHE_BUDGET_GB`（顺应固定设备的可用空间），或显式清理旧命名空间。
 服务运行期间切勿手动删除缓存根目录里的个别文件。
 
 ## 淘汰太激进（或太迟钝）
 
 提高 `KVP_EVICT_TRIGGER_WATERMARK`（更晚开始）或调整 `KVP_EVICT_RATIO`
-（每周期回收更多）。先用很小的隔离预算验证，再指望 750 GB 规模的效果。
+（每周期回收更多）。先用很小的隔离预算验证，再指望 1.5 TB 规模的效果。
 实际模式见状态报告中的 `evictions`/`reclaimed_bytes` 计数。
 
 ## 缓存复用很少（看起来都是冷的）
