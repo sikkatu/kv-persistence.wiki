@@ -12,8 +12,10 @@ After each restart of the same prompt, ALL of the following must hold:
 
 1. `usage.prompt_tokens_details.cached_tokens > 0` in the response
    (the engine reused cached prefill work).
-2. `Retrieved` lines appear in `KVP_CACHE_ROOT/lmcache-server.log` after the
-   restart (the cache actually serves from its store).
+2. L2/disk read events appear in `KVP_CACHE_ROOT/lmcache-server.log` after the
+   restart -- lines matching the retrieval pattern (`retriev|loaded|restore` with
+   `L2|disk|secondary|file`), not merely any cache hit line (the cache actually
+   serves FROM ITS STORE), corroborated by physical NVMe read counters.
 3. The L2 bytes did NOT grow to re-create the same data
    (`bash scripts/budget-report.sh status` before/after).
 4. TTFT/prefill drops vs the comparable cold baseline.

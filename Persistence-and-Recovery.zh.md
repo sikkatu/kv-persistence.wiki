@@ -11,8 +11,10 @@
 
 1. 响应中 `usage.prompt_tokens_details.cached_tokens > 0`
    （引擎复用了已计算的 prefill 结果）。
-2. 重启后 `KVP_CACHE_ROOT/lmcache-server.log` 出现 `Retrieved` 行
-   （缓存确实在从存储中提供数据）。
+2. 重启后 `KVP_CACHE_ROOT/lmcache-server.log` 出现 L2/磁盘读取事件
+   —— 匹配检索模式（`retriev|loaded|restore` 且含 `L2|disk|secondary|file`）
+   的行，而非任意缓存命中行（缓存确实*从其存储*提供数据），并有物理 NVMe
+   读取计数器佐证。
 3. L2 字节数没有因重建同样数据而增长
    （前后各执行一次 `bash scripts/budget-report.sh status`）。
 4. TTFT/prefill 相比可比的冷启动基线下降。
