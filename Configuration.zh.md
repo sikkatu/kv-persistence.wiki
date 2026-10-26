@@ -1,0 +1,86 @@
+> [English](Configuration) | [Русский](Configuration.ru) | **中文**
+
+# 配置
+
+三个文件，所有脚本都会读取。已导出到环境中的变量优先于文件（便于一次性覆盖）。
+本机修改写入 `configs/generic/cache.env.local`（已在 .gitignore 中）——
+不要修改随附的文件本身。
+
+## `configs/generic/cache.env` —— 缓存与预算
+
+| 变量 | 默认值 | 含义 |
+|---|---|---|
+| `KVP_CACHE_BUDGET_GB` | `750` | 持久缓存的硬上限（GB）。物理上限 1 TB —— 磁盘其余空间留给系统、模型和余量。 |
+| `KVP_CACHE_ROOT` | `/var/lib/kv-persistence/l2` | 缓存目录。必须位于本地 NVMe；网络挂载会破坏原子重命名（预检会警告）。 |
+| `KVP_EVICT_TRIGGER_WATERMARK` | `0.9` | 软阈值：达到预算的该比例时开始淘汰。与硬上限分开。 |
+| `KVP_EVICT_RATIO` | `0.1` | 每个淘汰周期回收的量（已用容量的比例）。 |
+| `KVP_LMCACHE_HOST` | `127.0.0.1` | lmcache 请求主机（ZMQ）。保持回环。 |
+| `KVP_LMCACHE_PORT` | `5555` | lmcache 请求端口。 |
+| `KVP_LMCACHE_HTTP_PORT` | `8080` | HTTP 管理/指标前端。设计上仅限回环。 |
+| `KVP_L1_SIZE_GB` | `64` | vLLM 与 NVMe 之间的主机内存 L1 缓冲。 |
+| `KVP_CHUNK_SIZE` | `256` | KV 块粒度（token 数，生产环境文档化默认值）。 |
+| `KVP_PERSIST_ENABLED` | `true` | 退出时保留数据文件。设为 `false` 会删除文件 —— 破坏核心需求。 |
+| `KVP_CACHE_BYPASS` | `0` | `1` = 禁用持久缓存（A/B 对比用）。 |
+| `KVP_NAMESPACE_HINT` | *（空）* | 仅人类可读标签；不影响兼容性。 |
+
+## `configs/mimo-v2.6-pro/identity.env` —— 兼容性身份
+
+每个值都参与缓存命名空间计算。任何更改都会使旧条目失配（缓存未命中 ——
+绝不会产生错误数据）。空值 = 错误。
+
+| 变量 | 值形式 | 说明 |
+|---|---|---|
+| `KVP_MODEL_ID` | HF id | 如 `XiaomiMiMo/MiMo-V2.6-Pro-MOPD` |
+| `KVP_MODEL_REVISION` | 完整 40 位十六进制 SHA | 固定的权重提交 |
+| `KVP_TOKENIZER_NAME` | 名称/路径 | 通常同一仓库 |
+| `KVP_TOKENIZER_REVISION` | 完整 40 位十六进制 SHA | 除非刻意分离，与权重一致 |
+| `KVP_KV_CACHE_DTYPE` | 已解析类型 | `fp16` / `bf16` / `fp8`；拒绝 `auto` |
+| `KVP_BLOCK_SIZE` | 整数 | KV 块大小（token 数，取自引擎日志） |
+| `KVP_NUM_KV_HEADS` | 整数 | 取自模型配置 |
+| `KVP_HEAD_DIM` | 整数 | 取自模型配置 |
+| `KVP_TP_SIZE` | 整数 | 本部署为 4 |
+| `KVP_CONNECTOR` | 名称 | `LMCacheMPConnector` |
+| `KVP_CONNECTOR_VERSION` | 固定串 | 如 `vllm-<commit>@lmcache-mp` |
+| `KVP_MAX_MODEL_LEN` | 整数 | 1048576 |
+| `KVP_CHAT_TEMPLATE_DIGEST` | 64 位十六进制 | 由预检从模型目录计算 |
+
+## `configs/generic/lmcache-server.env` —— lmcache 服务
+
+| 变量 | 默认值 | 含义 |
+|---|---|---|
+| `LMCACHE_HOST` / `LMCACHE_PORT` | `127.0.0.1` / `5555` | vLLM 连接的 ZMQ 请求端点 |
+| `LMCACHE_HTTP_HOST` / `LMCACHE_HTTP_PORT` | `127.0.0.1` / `8080` | 管理前端 —— 保持回环 |
+| `LMCACHE_L1_SIZE_GB` | `64` | L1 内存层 |
+| `LMCACHE_CHUNK_SIZE` | `256` | 块粒度（token 数） |
+| `LMCACHE_EVICTION_POLICY` | `LRU` | 两层共用 |
+| `LMCACHE_EVICTION_TRIGGER_WATERMARK` | `0.9` | L2 软阈值 |
+| `LMCACHE_EVICTION_RATIO` | `0.1` | 每周期回收量 |
+| `LMCACHE_L2_SERDE` | `none` | `none` = KV 逐字节精确；`fp8` 省磁盘但影响解码质量 |
+
+## 修改缓存上限
+
+1. 在 `cache.env.local` 中修改 `KVP_CACHE_BUDGET_GB`。
+2. `bash scripts/stop-cache.sh && bash scripts/start-cache.sh` —— 数据保留。
+3. `bash scripts/budget-report.sh status` 确认新预算生效。
+
+提高上限需先确认磁盘空间。降低到当前用量以下会立即拒绝新写入；
+淘汰机制随后清理至目标水位。
+
+## 按命名空间配额（多模型公平性）
+
+```bash
+bash scripts/budget-report.sh quota --set-namespace kvp-<hash> --gb 200
+bash scripts/budget-report.sh quota                                  # 列表
+```
+
+不设配额时每个命名空间共享总预算；设配额后单个模型无法挤占其他模型。
+
+## 环境变量覆盖
+
+导出的变量始终优先于文件。一次性修改示例：
+
+```bash
+KVP_CACHE_BUDGET_GB=500 bash scripts/start-cache.sh
+```
+
+终端的 export 不持久 —— 新终端中需重复执行（shell 的正常行为，不是 bug）。

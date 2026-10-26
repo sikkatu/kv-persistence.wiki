@@ -1,0 +1,88 @@
+> **English** | [Русский](Configuration.ru) | [中文](Configuration.zh)
+
+# Configuration
+
+Three files, all read by every script. Values already in the environment win over
+the files (handy for one-off overrides). Site-local edits go in
+`configs/generic/cache.env.local` (gitignored) — never edit the shipped files.
+
+## `configs/generic/cache.env` — cache & budget
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `KVP_CACHE_BUDGET_GB` | `750` | Hard cap of the persistent cache in GB. Physical ceiling 1 TB — the rest of the disk is for OS, models and headroom. |
+| `KVP_CACHE_ROOT` | `/var/lib/kv-persistence/l2` | Cache directory. MUST sit on local NVMe; a network mount breaks atomic renames (preflight warns). |
+| `KVP_EVICT_TRIGGER_WATERMARK` | `0.9` | Soft threshold: eviction begins at this fraction of the budget. Distinct from the hard cap. |
+| `KVP_EVICT_RATIO` | `0.1` | How much is reclaimed per eviction cycle (fraction of used capacity). |
+| `KVP_LMCACHE_HOST` | `127.0.0.1` | lmcache request host (ZMQ). Keep loopback. |
+| `KVP_LMCACHE_PORT` | `5555` | lmcache request port. |
+| `KVP_LMCACHE_HTTP_PORT` | `8080` | HTTP management/metrics frontend. Loopback only by design. |
+| `KVP_L1_SIZE_GB` | `64` | Host-RAM L1 buffer size between vLLM and NVMe. |
+| `KVP_CHUNK_SIZE` | `256` | KV chunk granularity in tokens (documented production default). |
+| `KVP_PERSIST_ENABLED` | `true` | Keep data files at shutdown. Setting `false` deletes them — breaks the main requirement. |
+| `KVP_CACHE_BYPASS` | `0` | `1` = persistent cache disabled (A/B comparisons). |
+| `KVP_NAMESPACE_HINT` | *(empty)* | Human label only; does NOT affect compatibility. |
+
+## `configs/mimo-v2.6-pro/identity.env` — compatibility identity
+
+Every value participates in the cache namespace. Any change makes old entries
+incompatible (a cache miss — never wrong data). Empty value = error.
+
+| Variable | Value form | Notes |
+|---|---|---|
+| `KVP_MODEL_ID` | HF id | e.g. `XiaomiMiMo/MiMo-V2.6-Pro-MOPD` |
+| `KVP_MODEL_REVISION` | full 40-hex SHA | the pinned weights commit |
+| `KVP_TOKENIZER_NAME` | name/path | usually same repo |
+| `KVP_TOKENIZER_REVISION` | full 40-hex SHA | same as weights unless deliberately diverged |
+| `KVP_KV_CACHE_DTYPE` | resolved dtype | `fp16` / `bf16` / `fp8`; `auto` is rejected |
+| `KVP_BLOCK_SIZE` | int | KV block size in tokens (from engine log) |
+| `KVP_NUM_KV_HEADS` | int | from model config |
+| `KVP_HEAD_DIM` | int | from model config |
+| `KVP_TP_SIZE` | int | 4 for this deployment |
+| `KVP_CONNECTOR` | name | `LMCacheMPConnector` |
+| `KVP_CONNECTOR_VERSION` | pin string | e.g. `vllm-<commit>@lmcache-mp` |
+| `KVP_MAX_MODEL_LEN` | int | 1048576 |
+| `KVP_CHAT_TEMPLATE_DIGEST` | 64 hex | computed by preflight from the model dir |
+
+## `configs/generic/lmcache-server.env` — lmcache server
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LMCACHE_HOST` / `LMCACHE_PORT` | `127.0.0.1` / `5555` | ZMQ request endpoint vLLM connects to |
+| `LMCACHE_HTTP_HOST` / `LMCACHE_HTTP_PORT` | `127.0.0.1` / `8080` | management frontend — keep loopback |
+| `LMCACHE_L1_SIZE_GB` | `64` | L1 RAM tier |
+| `LMCACHE_CHUNK_SIZE` | `256` | chunk granularity (tokens) |
+| `LMCACHE_EVICTION_POLICY` | `LRU` | both tiers |
+| `LMCACHE_EVICTION_TRIGGER_WATERMARK` | `0.9` | L2 soft threshold |
+| `LMCACHE_EVICTION_RATIO` | `0.1` | reclaim per cycle |
+| `LMCACHE_L2_SERDE` | `none` | `none` = byte-exact KV; `fp8` halves disk at a decode-quality cost |
+
+## Changing the cache limit
+
+1. Edit `KVP_CACHE_BUDGET_GB` in `cache.env.local`.
+2. `bash scripts/stop-cache.sh && bash scripts/start-cache.sh` — data is kept.
+3. `bash scripts/budget-report.sh status` to confirm the new budget.
+
+Raising it needs free disk first. Lowering it below current usage rejects new
+stores immediately; eviction then sweeps down to the target.
+
+## Per-namespace quota (multi-model fairness)
+
+```bash
+bash scripts/budget-report.sh quota --set-namespace kvp-<hash> --gb 200
+bash scripts/budget-report.sh quota                                  # list
+```
+
+Without quotas every namespace draws from the shared budget; with them, one model
+cannot crowd out another.
+
+## Environment overrides
+
+Exported variables always win over the files. Example for a one-session change:
+
+```bash
+KVP_CACHE_BUDGET_GB=500 bash scripts/start-cache.sh
+```
+
+Terminal exports do not persist — repeat them in new terminals
+(shell behaviour, not a bug).

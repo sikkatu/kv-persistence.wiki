@@ -1,0 +1,71 @@
+> **English** | [Русский](Persistence-and-Recovery.ru) | [中文](Persistence-and-Recovery.zh)
+
+# Persistence & Recovery
+
+The project's acceptance criterion: after a restart, the same conversation must
+reuse KV blocks recovered from NVMe — demonstrably faster, and proven by
+disk evidence, not by speed alone.
+
+## Evidence checklist
+
+After each restart of the same prompt, ALL of the following must hold:
+
+1. `usage.prompt_tokens_details.cached_tokens > 0` in the response
+   (the engine reused cached prefill work).
+2. `Retrieved` lines appear in `KVP_CACHE_ROOT/lmcache-server.log` after the
+   restart (the cache actually serves from its store).
+3. The L2 bytes did NOT grow to re-create the same data
+   (`bash scripts/budget-report.sh status` before/after).
+4. TTFT/prefill drops vs the comparable cold baseline.
+5. The answer text is still correct (spot-check).
+
+A speedup alone does NOT satisfy the milestone.
+
+## Scenario A — vLLM restarts, cache service stays up
+
+```bash
+bash scripts/test-recovery.sh
+```
+
+The script warms the cache with a long prompt, restarts the vLLM container and
+re-sends the identical request. Per-phase summaries land in
+`benchmarks/results/<UTC-ts>-recovery/`.
+
+Manual equivalent:
+
+```bash
+# warm
+bash scripts/benchmark.sh cold 3000
+# restart vLLM only, wait for the API to answer again
+docker restart mimo-pro-tp4-kvp
+until curl -fsS --max-time 3 -H "Authorization: Bearer $(head -n1 live/api_key | tr -d '[:space:]')" http://127.0.0.1:30007/v1/models >/dev/null 2>&1; do sleep 10; done
+bash scripts/benchmark.sh after-vllm-restart 3000     # cached_tokens must be > 0
+```
+
+## Scenario B — both services restart, NVMe data kept
+
+`test-recovery.sh` continues with `stop-cache.sh` → `start-cache.sh` →
+`docker restart` → the same request. Here BOTH the cache service and vLLM come
+back from zero: recovery proves the on-disk index lazy rebuild documented for
+`nixl_store_dynamic`. Record retrieval/lookup recovery time from the cache log.
+
+## Cold vs warm vs recovered — how to tell
+
+| Observation | Meaning |
+|---|---|
+| `cached_tokens` = 0 | cold (no reuse) |
+| `Retrieved` lines present, TTFT up | warm (L1 hits) |
+| `Retrieved` lines present AFTER restart, TTFT up vs cold | recovered from NVMe (this is what we need) |
+
+## What invalidates the cache (by design)
+
+Changing any identity field — model revision, tokenizer, KV dtype, block layout,
+TP size, chat template — moves the deployment to a NEW namespace: old data is not
+addressed. That is isolation, not deletion. Reverting the change restores reuse
+of the old data.
+
+## Re-running the tests
+
+`scripts/test-recovery.sh` appends a fresh results directory per run; nothing is
+overwritten. Median of ≥3 repeats per configuration is the number to quote
+(see the benchmark page).
