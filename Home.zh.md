@@ -5,11 +5,11 @@
 **面向 vLLM 的持久化 KV 缓存 —— 服务重启不再意味着重新计算整个历史。**
 
 `kv-persistence` 将 vLLM 计算出的提示词 KV 块保存到 NVMe 磁盘，并在重启后恢复。
-Operit（或任何 OpenAI 兼容客户端）中 10 万–100 万 token 的会话 —— 过去每次重启
+任何 OpenAI 兼容客户端中 10 万–100 万 token 的会话 —— 过去每次重启
 都要重新预填充几十分钟 —— 现在直接复用缓存而不是重新计算。
 
 ```
-Operit → vLLM (TP4) → LMCacheMPConnector → lmcache 服务（独立进程）
+聊天客户端 → vLLM (TP4) → LMCacheMPConnector → lmcache 服务（独立进程）
        → L2 持久层（nixl_store_dynamic，POSIX）→ NVMe
 ```
 
@@ -50,4 +50,4 @@ MiMo-V2.6-Pro 进行的验收测试已封装为
 * [故障排查](Troubleshooting.zh) —— 出现异常时该检查什么
 * [FAQ](FAQ.zh) —— 常见问题简答
 
-仓库：[github.com/sikkatu/kv-persistence](https://github.com/sikkatu/kv-persistence)（MIT）。
+仓库：[github.com/sikkatu/kv-persistence](https://github.com/sikkatu/kv-persistence)（Apache-2.0 + NOTICE：分支和使用者必须注明 **sikkatu** / **kv-persistence**；见文件 NOTICE）。

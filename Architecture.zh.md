@@ -5,7 +5,7 @@
 ## 拓扑
 
 ```
-Operit（OpenAI 兼容聊天客户端，长消息历史）
+聊天客户端（OpenAI 兼容，长消息历史）
    │  /v1/chat/completions
    ▼
 vLLM（TP4，MiMo-V2.6-Pro；生产配方不被修改）

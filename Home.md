@@ -5,12 +5,12 @@
 **Persistent KV cache for vLLM — restarting the server stops being a recount of history.**
 
 `kv-persistence` stores the prompt KV blocks computed by vLLM on NVMe and restores
-them after restarts. A conversation in Operit (or any OpenAI-compatible client) of
+them after restarts. A conversation in any OpenAI-compatible chat client of
 100k–1M tokens — which used to be re-prefilled for tens of minutes after every
 restart — reuses its cache instead of being recomputed.
 
 ```
-Operit → vLLM (TP4) → LMCacheMPConnector → lmcache server (separate process)
+Chat client → vLLM (TP4) → LMCacheMPConnector → lmcache server (separate process)
        → L2 persistent tier (nixl_store_dynamic, POSIX) → NVMe
 ```
 
@@ -54,4 +54,4 @@ as working.
 * [Troubleshooting](Troubleshooting) — what to check when something looks off
 * [FAQ](FAQ) — short answers to recurring questions
 
-Repository: [github.com/sikkatu/kv-persistence](https://github.com/sikkatu/kv-persistence) (MIT).
+Repository: [github.com/sikkatu/kv-persistence](https://github.com/sikkatu/kv-persistence) (Apache-2.0 + NOTICE: forks and users must credit **sikkatu** / **kv-persistence**; the NOTICE file).

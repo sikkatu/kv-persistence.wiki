@@ -4,10 +4,23 @@
 
 ## 预算模型
 
+默认 1.5 TB 刻意多留一些：更多 prefill 历史保留在 NVMe 上，
+因此重新打开对话时可节省首次加载的重算时间和能耗。
+
+## 一个对话能有多长？
+
+两个不同的上限不要混淆：
+
+* **单个对话的 token 上限（约 1M）** —— 受模型上下文窗口限制
+  （模型 `config.json` 中的 `max_position_embeddings`），而非本缓存。
+* **缓存在磁盘上保留多少历史** —— 仅受 `KVP_CACHE_BUDGET_GB` 限制。
+  这里没有 token 上限：超出 100 万 token 后，有意义的只是单个上下文的
+  前缀复用边界（见「架构」页），而非 kv-persistence 本身的限制。
+
 | 限制 | 默认值 | 执行机制 |
 |---|---|---|
-| 硬上限 | `KVP_CACHE_BUDGET_GB=750` GB | L2 适配器的 `max_capacity_gb` —— 超出的写入被拒绝 |
-| 物理上限 | NVMe 分配 1 TB | 运维规则；磁盘其余空间保持空闲 |
+| 硬上限 | `KVP_CACHE_BUDGET_GB=1500` GB（1.5 TB） | L2 适配器的 `max_capacity_gb` —— 超出的写入被拒绝 |
+| 物理上限 | 固定 NVMe 设备的容量（预检确认） | 通过 `KVP_CACHE_DEVICE` 检查可用空间 |
 | 软阈值 | 预算的 0.9 | `trigger_watermark` —— 自动淘汰从此开始 |
 | 回收目标 | 每周期回收至预算的 0.85 | `eviction_ratio` 为已用容量的 0.1 |
 | 命名空间配额 | 可选，`quotas.json` | `kvp-admin quota` 策略层 |

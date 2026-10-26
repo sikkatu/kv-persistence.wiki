@@ -5,7 +5,7 @@
 ## Topology
 
 ```
-Operit (OpenAI-compatible chat client, long message history)
+Chat client (OpenAI-compatible, long message history)
    │  /v1/chat/completions
    ▼
 vLLM  (TP4, MiMo-V2.6-Pro; production recipe untouched)

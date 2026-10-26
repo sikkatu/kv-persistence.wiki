@@ -4,10 +4,24 @@
 
 ## Budget model
 
+The 1.5 TB default is deliberately generous: more prefill history stays on NVMe,
+so reopening a conversation saves recomputation time and energy on first load.
+
+## How long can a conversation be?
+
+Do not confuse two limits:
+
+* **Per-conversation token limit (~1M)** — bounded by the model's context window
+  (`max_position_embeddings` in the model's `config.json`), NOT by this cache.
+* **How much history the cache retains on disk** — bounded only by
+  `KVP_CACHE_BUDGET_GB`. There is no token limit here: beyond 1M tokens, only the
+  per-context reuse boundary matters (see Architecture on prefix reuse), not
+  kv-persistence itself.
+
 | Guard | Default | Enforced by |
 |---|---|---|
-| Hard cap | `KVP_CACHE_BUDGET_GB=750` GB | `max_capacity_gb` of the L2 adapter — stores above it are REJECTED |
-| Physical ceiling | 1 TB NVMe allocation | operational rule; the rest of the disk stays free |
+| Hard cap | `KVP_CACHE_BUDGET_GB=1500` GB (1.5 TB) | `max_capacity_gb` of the L2 adapter — stores above it are REJECTED |
+| Physical ceiling | whatever the pinned NVMe device holds (preflight-verified) | `KVP_CACHE_DEVICE` free-space check |
 | Soft threshold | 0.9 of budget | `trigger_watermark` — automatic eviction starts here |
 | Reclaim target | 0.85 of budget per cycle | `eviction_ratio` 0.1 of used capacity |
 | Per-namespace quota | optional, `quotas.json` | `kvp-admin quota` policy layer |

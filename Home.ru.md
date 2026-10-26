@@ -5,12 +5,12 @@
 **Постоянный KV-кэш для vLLM — перезапуск сервера перестаёт быть пересчётом истории.**
 
 `kv-persistence` записывает вычисленные vLLM-ом KV-блоки промптов на NVMe-диск и
-восстанавливает их после перезапусков. Разговор в Operit (или любом
-OpenAI-совместимом клиенте) на 100 тыс.–1 млн токенов, который раньше после каждого
+восстанавливает их после перезапусков. Разговор в любом
+OpenAI-совместимом чат-клиенте на 100 тыс.–1 млн токенов, который раньше после каждого
 рестарта пересчитывался десятки минут, переиспользует кэш вместо повторного prefill.
 
 ```
-Operit → vLLM (TP4) → LMCacheMPConnector → lmcache-сервер (отдельный процесс)
+Чат-клиент → vLLM (TP4) → LMCacheMPConnector → lmcache-сервер (отдельный процесс)
        → постоянный уровень L2 (nixl_store_dynamic, POSIX) → NVMe
 ```
 
@@ -55,4 +55,4 @@ hardware-прогоны на 4× RTX PRO 6000 с MiMo-V2.6-Pro заскрипт�
 * [Устранение неполадок](Troubleshooting.ru) — что проверять, когда что-то не так
 * [FAQ](FAQ.ru) — короткие ответы на частые вопросы
 
-Репозиторий: [github.com/sikkatu/kv-persistence](https://github.com/sikkatu/kv-persistence) (MIT).
+Репозиторий: [github.com/sikkatu/kv-persistence](https://github.com/sikkatu/kv-persistence) (Apache-2.0 + NOTICE: форки и пользователи обязаны упоминать **sikkatu** / **kv-persistence**; файл NOTICE).

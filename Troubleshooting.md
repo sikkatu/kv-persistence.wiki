@@ -74,7 +74,7 @@ the actual regime.
 Measure what part of the prompt is actually stable:
 
 ```bash
-python3 "$REPO/implementation/operit_probe.py" --tokenizer "$MODEL_DIR" \
+python3 "$REPO/implementation/prompt_probe.py" --tokenizer "$MODEL_DIR" \
   --request-file a.json --request-file b.json
 ```
 

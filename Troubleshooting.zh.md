@@ -71,7 +71,7 @@ docker run --rm --entrypoint lmcache "$IMAGE" server --help
 测量提示词中真正稳定的那部分：
 
 ```bash
-python3 "$REPO/implementation/operit_probe.py" --tokenizer "$MODEL_DIR" \
+python3 "$REPO/implementation/prompt_probe.py" --tokenizer "$MODEL_DIR" \
   --request-file a.json --request-file b.json
 ```
 

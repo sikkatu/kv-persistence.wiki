@@ -20,8 +20,8 @@ not interchangeable.
 The data files on NVMe survive. After a reboot start the cache service first
 (`start-cache.sh`), then vLLM — index rebuild is lazy and automatic.
 
-**Do I have to change Operit?**
-No. The integration is entirely vLLM-side; Operit talks to the same
+**Do I have to change my chat client?**
+No. The integration is entirely vLLM-side; your chat client talks to the same
 `/v1/chat/completions` endpoint as before.
 
 **What happens when the disk fills up?**

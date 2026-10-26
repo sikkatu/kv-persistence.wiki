@@ -73,7 +73,7 @@ docker run --rm --entrypoint lmcache "$IMAGE" server --help
 Измерьте, какая часть промпта реально стабильна:
 
 ```bash
-python3 "$REPO/implementation/operit_probe.py" --tokenizer "$MODEL_DIR" \
+python3 "$REPO/implementation/prompt_probe.py" --tokenizer "$MODEL_DIR" \
   --request-file a.json --request-file b.json
 ```
 
