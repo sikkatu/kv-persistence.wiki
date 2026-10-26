@@ -3,7 +3,10 @@
 # 快速开始
 
 一条直线路径：安装 → 配置 → 启动 → 验证。所有命令都可以直接复制执行；
-需要手动填写的只有一行模型版本号 —— 获取命令已给出。
+`setup-identity.sh`（步骤 3）会自动填写并核验全部身份字段，不需要手动粘贴
+模型版本号。唯一强烈建议手工设置的是 `KVP_CACHE_DEVICE`（步骤 2），确保缓存
+确实落在目标 NVMe 上：不设置它验证会以 INCONCLUSIVE 收尾而非 PASS，但首次
+运行不受阻碍。
 
 所有命令在带 GPU（以及存放缓存的 NVMe）的主机上、以运行 Docker 的用户身份执行。
 不在 Docker 内，不在其他机器上。下面的 `REPO` 是克隆目录 —— 命令中明确写出，
@@ -65,9 +68,15 @@ python3 -m venv ~/.venvs/lmcache
 export PATH="$HOME/.venvs/lmcache/bin:$PATH"
 ```
 
+创建 venv 需要 Python 3.12（生产镜像的运行时，也是
+  `requirements-lmcache.txt` 的目标版本）。Debian 12 系统 Python 为 3.11：
+  请另行安装 3.12 解释器（如 bookworm-backports 或 pyenv），改用
+  `python3.12 -m venv ~/.venvs/lmcache`。Debian 上 `python3-venv` 需单独安装。
+
 `PATH` 只在当前终端有效（若需在新终端直接调用 `lmcache`，请重复此 export）。
-若 pip wheel 与镜像 ABI 不匹配（导入错误），参见[故障排查](Troubleshooting.zh) ——
-备用方案直接从固定的镜像内运行 `lmcache server`。
+每个新终端都请重新导出 `REPO`、`IMAGE`、`MODEL_DIR`、`PATH` —— shell 变量
+不会跨终端保留。若 pip wheel 与镜像 ABI 不匹配（导入错误），参见
+[故障排查](Troubleshooting.zh) —— 备用方案直接从固定的镜像内运行 `lmcache server`。
 
 ## 5. 预检
 
@@ -82,7 +91,8 @@ bash "$REPO/scripts/preflight.sh"
 KVP_MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD" bash "$REPO/scripts/preflight.sh"
 ```
 
-将打印的 `KVP_CHAT_TEMPLATE_DIGEST=…` 行原样复制到 `identity.env`。
+此处不需要手动复制：`setup-identity.sh`（步骤 3）已写入 digest；
+上面的命令只是确认它与模型目录一致。
 
 ## 6. 启动持久缓存服务
 
@@ -90,12 +100,31 @@ KVP_MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD" bash "$REPO/scripts/preflight.sh
 bash "$REPO/scripts/start-cache.sh"
 ```
 
-服务在后台运行；日志和 pid 位于 `KVP_CACHE_ROOT` 下。此前缓存的数据会被
+服务以分离方式运行（`setsid nohup`），因此断开 SSH 或关闭此终端也不会
+中断它；日志和 pid 位于 `KVP_CACHE_ROOT` 下。此前缓存的数据会被
 保留 —— 启动绝不会清空缓存。
 
 ## 7. 启动带缓存的 vLLM
 
+此步骤的前置条件（三项均必需）：
+
+1. **生产配方必须在磁盘上**，位于启动器默认期望的路径（或用 `RECIPE_DIR`
+   指向它）：
+   ```bash
+   git clone https://github.com/sikkatu/recipes ~/recipes
+   ```
+   启动器仅读 `tp4.env.example` 以复用配方固定的 `IMAGE` 摘要及经校验和验证的
+   `patches/`（以只读挂载）；配方本身绝不被修改。
+2. **需要 `API_KEY`。** 启动器从当前目录的 `live/api_key` 读取（或已导出的
+   `API_KEY`）。若还没有密钥：
+   ```bash
+   mkdir -p live && openssl rand -hex 24 > live/api_key && chmod 600 live/api_key
+   ```
+3. `MODEL_DIR` 必须指向与步骤 3 相同的本地模型目录 —— 这里构建的身份与那里的
+   权重必须一致。
+
 ```bash
+cd "$REPO"
 export IMAGE="$(grep -m1 -E '^\s*#?\s*IMAGE=' "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit/tp4.env.example" | sed 's/^[^=]*=//; s/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//; s/"//g')"
 export MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD"
 bash "$REPO/scripts/run-vllm-with-persist.sh"

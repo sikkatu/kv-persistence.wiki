@@ -3,8 +3,11 @@
 # Quick Start
 
 One linear path: install → configure → launch → verify. Every command works as-is;
-there are no placeholders to fill in by hand except the one switch that selects
-the cache directory (step 2 shows the default and how to change it).
+`setup-identity.sh` (step 3) fills and verifies all identity values automatically,
+so there is no manual revision field to paste. The one strongly recommended
+manual setting is `KVP_CACHE_DEVICE` (step 2) so the cache provably sits on the
+intended NVMe device -- without it, verification runs end INCONCLUSIVE rather
+than PASS, but nothing blocks a first run.
 
 All commands run on the host with the GPUs (and the NVMe that will hold the cache),
 as the user that runs Docker. Not inside Docker, not on another machine.
@@ -70,11 +73,18 @@ python3 -m venv ~/.venvs/lmcache
 export PATH="$HOME/.venvs/lmcache/bin:$PATH"
 ```
 
+Python 3.12 is required to create this venv (the production image's runtime,
+  and what `requirements-lmcache.txt` targets). On Debian 12 the system Python
+  is 3.11: install a 3.12 interpreter (e.g. from bookworm-backports or pyenv)
+  and use `python3.12 -m venv ~/.venvs/lmcache` instead. `python3-venv` must be
+  installed separately on Debian.
+
 Persist `PATH` only if you want the `lmcache` command in new terminals; the
-kv-persistence scripts call `lmcache` resolved through `PATH`. If the pip wheel
-mismatches the production image's ABI (import errors), see
-[Troubleshooting](Troubleshooting) — the fallback runs `lmcache server` from the
-pinned image itself.
+kv-persistence scripts call `lmcache` resolved through `PATH`. In every NEW
+terminal repeat the exports (`REPO`, `IMAGE`, `MODEL_DIR`, `PATH`) — shell
+variables do not survive a terminal change. If the pip wheel mismatches the
+production image's ABI (import errors), see [Troubleshooting](Troubleshooting) —
+the fallback runs `lmcache server` from the pinned image itself.
 
 ## 5. Preflight
 
@@ -89,7 +99,8 @@ once with the model directory to get the chat-template digest automatically:
 KVP_MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD" bash "$REPO/scripts/preflight.sh"
 ```
 
-Copy the printed `KVP_CHAT_TEMPLATE_DIGEST=…` line into `identity.env` as-is.
+No manual copying is needed here: `setup-identity.sh` (step 3) already wrote
+the digest; the command above simply confirms it matches the model dir.
 
 ## 6. Start the persistent cache service
 
@@ -97,19 +108,39 @@ Copy the printed `KVP_CHAT_TEMPLATE_DIGEST=…` line into `identity.env` as-is.
 bash "$REPO/scripts/start-cache.sh"
 ```
 
-The service runs in the background; log and pid live under `KVP_CACHE_ROOT`.
+The service runs detached (`setsid nohup`), so it survives SSH disconnects and
+closing this terminal; log and pid live under `KVP_CACHE_ROOT`.
 Previously cached data is preserved — startup never wipes the cache.
 
 ## 7. Launch vLLM with the cache
 
+Preconditions for this step (all three required):
+
+1. **The production recipe must be on disk** at the default location the
+   launcher expects (or point `RECIPE_DIR` at it):
+   ```bash
+   git clone https://github.com/sikkatu/recipes ~/recipes
+   ```
+   The launcher reads `tp4.env.example` only to reuse the recipe's pinned
+   `IMAGE` digest and its checksum-verified `patches/` (mounted read-only); the
+   recipe itself is never modified.
+2. **`API_KEY` is required.** The launcher reads it from `live/api_key` in the
+   current directory (or an already-exported `API_KEY`). If you have none yet:
+   ```bash
+   mkdir -p live && openssl rand -hex 24 > live/api_key && chmod 600 live/api_key
+   ```
+3. `MODEL_DIR` must point at the SAME local model directory used in step 3 —
+   the identity built there and the weights loaded here must match.
+
 ```bash
+cd "$REPO"
 export IMAGE="$(grep -m1 -E '^\s*#?\s*IMAGE=' "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit/tp4.env.example" | sed 's/^[^=]*=//; s/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//; s/"//g')"
 export MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD"
 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
 
 The launcher mirrors the production recipe's arguments one-to-one and adds the
-KV connector. Recipes patches are checksum-verified and mounted read-only.
+KV connector. Recipe patches are checksum-verified and mounted read-only.
 
 ## 8. Verify
 
