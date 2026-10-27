@@ -78,8 +78,8 @@ back from zero: recovery proves the on-disk index lazy rebuild documented for
 | Observation | Meaning |
 |---|---|
 | `cached_tokens` = 0 | cold (no reuse) |
-| `Retrieved` lines present, TTFT up | warm (L1 hits) |
-| `Retrieved` lines present AFTER restart, TTFT up vs cold | recovered from NVMe (this is what we need) |
+| L2/disk read events present, TTFT DOWN | warm (L1 hits) |
+| L2/disk read events present AFTER restart, TTFT DOWN vs cold | recovered from NVMe (this is what we need) |
 
 ## What invalidates the cache (by design)
 

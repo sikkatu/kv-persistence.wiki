@@ -74,8 +74,8 @@ bash scripts/benchmark.sh after-vllm-restart 3000     # cached_tokens 必须 > 0
 | 观察 | 含义 |
 |---|---|
 | `cached_tokens` = 0 | 冷（无复用） |
-| 有 `Retrieved` 行，TTFT 小 | 热（L1 命中） |
-| 重启*后*有 `Retrieved` 行，TTFT 小于冷启动 | 从 NVMe 恢复（我们要的正是这个） |
+| 有 L2/磁盘读取事件，TTFT 小 | 热（L1 命中） |
+| 重启*后*有 L2/磁盘读取事件，TTFT 小于冷启动 | 从 NVMe 恢复（我们要的正是这个） |
 
 ## 什么会使缓存失效（按设计）
 

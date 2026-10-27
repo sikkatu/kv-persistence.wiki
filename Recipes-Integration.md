@@ -48,6 +48,17 @@ bash scripts/run-tp4-uva.sh
 The launcher prints `KV_PERSIST=1: attaching LMCache connector …` when the block is
 active — that line is your confirmation the cache is attached.
 
+## Verify the engine geometry before reuse
+
+The recipe's own launcher (`run-tp4-uva.sh` or `run-tp4-hotsplit.sh`) runs vLLM
+without kv-persistence's `verify-engine-identity.sh` gate by default (that change
+could subtly alter the production recipe's behaviour). Once you have vLLM up with
+`KV_PERSIST=1`, run the identity check as a pre-flight step before trusting any
+cache reuse: `bash ~/kv-persistence/scripts/verify-engine-identity.sh <container-name>`.
+If it reports MISMATCH, reconcile `configs/mimo-v2.6-pro/identity.env.local` with
+the engine's args before proceeding. This gate only *reads* engine config, it does
+not alter production behaviour.
+
 ## Disable / rollback
 
 Remove the `KV_PERSIST=1` line (or set `0`) and relaunch. That is the whole
