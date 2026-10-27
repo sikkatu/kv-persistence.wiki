@@ -59,7 +59,7 @@ Check in order:
 ## Disk full / rejected stores
 
 `free_bytes: 0` in the report, or the adapter logs rejections at the hard cap — raise
-`KVP_CACHE_BUDGET_GB` (respects the the real bound is free space on the pinned NVMe) or purge old namespaces explicitly.
+`KVP_CACHE_BUDGET_GB` (respects the the real bound is free space on the shared VM disk (same volume holds Docker, the model and the OS)) or purge old namespaces explicitly.
 Never delete individual files inside the cache root while the service runs.
 
 ## Eviction seems too eager (or not eager enough)
@@ -88,3 +88,29 @@ to make caching work is forbidden.
 Corruption is tolerated: a lookup that misses recomputes. To clean deliberately:
 stop the cache service, `bash scripts/budget-report.sh purge --all --yes`, start
 again. Never happens automatically.
+
+## Cache Miss Matrix (why did the cache "stop working"?)
+
+Changing ANY identity field rotates the cache namespace: the old cache entries
+are not deleted, they become unreachable — which looks like "the cache is broken"
+but is the isolation design working correctly. Every row below invalidates ALL
+previously cached KV for that deployment:
+
+| You changed... | Effect on namespace | Reusable old cache? |
+|---|---|---|
+| model weights (content swap, even same file names) | SHA-256 of shard bytes rotates | NO |
+| model revision (HF SHA) | rotates | NO |
+| tokenizer (tokenizer.json / tokenizer_config.json) | rotates | NO |
+| chat_template / chat_template.jinja content | digest rotates | NO |
+| `--kv-cache-dtype` (bf16 -> fp16 etc) | rotates | NO |
+| `--max-model-len` | rotates | NO |
+| `--tensor-parallel-size` | rotates | NO |
+| KV block size / head config in model config.json | rotates | NO |
+| vLLM build / LMCache connector version (KVP_CONNECTOR_VERSION) | rotates | NO |
+| `--enforce-eager` / other engine flags that change KV computation order | may change block layout → rotates | NO |
+| Docker image digest (different vLLM build) | rotates | NO |
+
+Practical advice: pin `KVP_MODEL_REVISION` via `setup-identity.sh` output and
+copy `identity.env.local` alongside each deployment; expect a namespace change
+whenever you change engine args and treat "cache is cold after my tweak" as the
+correct, expected outcome — not a bug.

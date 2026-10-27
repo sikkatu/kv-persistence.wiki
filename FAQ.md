@@ -34,7 +34,7 @@ Not as text — but KV data is derived from prompts and is treated with the same
 sensitivity (chmod 700, loopback-only management, docs in [Security](Security)).
 
 **Which parts are tested where?**
-29 unit tests (identity, budget, retention) run anywhere; integration tests need
+52 unit tests (identity, budget, retention, config-locales, fingerprint-content) run anywhere; integration tests need
 the `lmcache` CLI; acceptance/recovery tests require the GPU host
 (`KVP_HARDWARE=1`). Status labels are honest — see the repository's
 `docs/final-report.md`.

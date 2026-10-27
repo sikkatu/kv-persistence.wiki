@@ -84,3 +84,27 @@ python3 "$REPO/implementation/prompt_probe.py" --tokenizer "$MODEL_DIR" \
 损坏是可容忍的：未命中即重新计算。要手动清理：停止缓存服务，
 执行 `bash scripts/budget-report.sh purge --all --yes`，再启动。
 绝不会自动发生。
+
+## 缓存未命中矩阵（为什么缓存"失效"了？）
+
+改变任何身份字段都会更换命名空间：旧的缓存条目不会被删除，但无法再被寻址——
+这看起来像"缓存坏了"，其实是隔离机制按设计工作。下表中每一行都会使本次部署
+之前缓存的所有 KV 失效：
+
+| 你改变了... | 对命名空间的影响 | 可复用旧缓存？ |
+|---|---|---|
+| 模型权重（内容替换，即使文件名相同） | shard 字节 SHA-256 改变 | 否 |
+| 模型版本（HF SHA） | 改变 | 否 |
+| 分词器（tokenizer.json / tokenizer_config.json） | 改变 | 否 |
+| chat_template / chat_template.jinja 内容 | digest 改变 | 否 |
+| `--kv-cache-dtype`（如 bf16 -> fp16） | 改变 | 否 |
+| `--max-model-len` | 改变 | 否 |
+| `--tensor-parallel-size` | 改变 | 否 |
+| config.json 中 KV 几何配置 | 改变 | 否 |
+| vLLM 构建 / LMCache 连接器版本（KVP_CONNECTOR_VERSION） | 改变 | 否 |
+| `--enforce-eager` / 其他改变 KV 计算顺序的引擎标志 | 可能改变块布局 → 改变 | 否 |
+| Docker 镜像摘要（不同 vLLM 构建） | 改变 | 否 |
+
+实践建议：用 `setup-identity.sh` 的输出固定 `KVP_MODEL_REVISION`，随每次部署保存
+`identity.env.local`；只要改了引擎参数就预期命名空间改变——把"改完设置后缓存变冷"
+当作正确预期行为来处理，而不是 bug。

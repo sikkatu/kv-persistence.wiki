@@ -19,7 +19,7 @@ nothing has to be added.
 * Debian host with the 4× RTX PRO 6000, Docker, the pinned vLLM image and the
   local model directory of MiMo-V2.6-Pro.
 * Local NVMe with at least the cache budget free (default 1.5 TB); the real
-  bound is free space on the pinned device.
+  bound is free space on the cache disk on the shared VM volume.
 * The production recipe of `sikkatu/recipes` available on disk (the launcher
   uses from it only `tp4.env.example` (the `IMAGE` digest) and `patches/` +
   `MANIFEST.sha256` (mounted read-only); the recipe itself is never modified).

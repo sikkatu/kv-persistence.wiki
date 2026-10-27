@@ -21,7 +21,7 @@ Do not confuse two limits:
 | Guard | Default | Enforced by |
 |---|---|---|
 | Hard cap | `KVP_CACHE_BUDGET_GB=1500` GB (1.5 TB) | `max_capacity_gb` of the L2 adapter — stores above it are REJECTED |
-| Physical ceiling | whatever the pinned NVMe device holds (preflight-verified) | `KVP_CACHE_DEVICE` free-space check |
+| Physical ceiling | whatever the shared VM disk (same volume holds Docker, the model and the OS) device holds (preflight-verified) | `KVP_CACHE_DEVICE` free-space check |
 | Soft threshold | 0.9 of budget | `trigger_watermark` — automatic eviction starts here |
 | Reclaim target | ~0.81 of budget after one cycle (0.9 x 0.9 of used) | `eviction_ratio` 0.1 of used capacity |
 | Per-namespace quota | optional, `quotas.json` | `kvp-admin quota` policy layer |
