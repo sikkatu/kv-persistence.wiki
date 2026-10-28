@@ -48,7 +48,7 @@ line to the NVMe path. `KVP_CACHE_BUDGET_GB` (default 1500) is the hard budget.
 (`KVP_MODEL_REVISION`, `KVP_TOKENIZER_REVISION`, `KVP_CHAT_TEMPLATE_DIGEST`):
 
 ```bash
-bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
+bash "$REPO/scripts/setup-identity.sh" "$HOME/models/<your-model-dir>"
 ```
 
 Deterministic fingerprints are derived from the files actually on disk (weight
@@ -63,7 +63,7 @@ fields are derived:
 
 ```bash
 export KVP_MODEL_REVISION="$(curl -fsSL https://huggingface.co/api/models/XiaomiMiMo/MiMo-V2.6-Pro-MOPD | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')"
-bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
+bash "$REPO/scripts/setup-identity.sh" "$HOME/models/<your-model-dir>"
 ```
 
 ## 4. Install the LMCache CLI
@@ -76,7 +76,7 @@ export PATH="$HOME/.venvs/lmcache/bin:$PATH"
 ```
 
 Python 3.12 is required to create this venv (the production image's runtime,
-  and what `requirements-lmcache.txt` targets). On Debian 12 the system Python
+  and what `requirements-lmcache.txt` targets). On Debian/Ubuntu (tested on Debian 12) the system Python
   is 3.11: install a 3.12 interpreter (e.g. from bookworm-backports or pyenv)
   and use `python3.12 -m venv ~/.venvs/lmcache` instead. `python3-venv` must be
   installed separately on Debian.
@@ -98,7 +98,7 @@ bash "$REPO/scripts/preflight.sh"
 once with the model directory to get the chat-template digest automatically:
 
 ```bash
-KVP_MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD" bash "$REPO/scripts/preflight.sh"
+KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 ```
 
 No manual copying is needed here: `setup-identity.sh` (step 3) already wrote
@@ -137,7 +137,7 @@ Preconditions for this step (all three required):
 ```bash
 cd "$REPO"
 export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
-export MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD"
+export MODEL_DIR="$HOME/models/<your-model-dir>"
 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
 

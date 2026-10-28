@@ -16,7 +16,7 @@
 
 ## 0. Предусловия
 
-* Debian-хост с 4× RTX PRO 6000, Docker, закреплённый образ vLLM и локальный
+* Linux-хост (любой дистрибутив) с NVIDIA GPU, Docker, закреплённый образ vLLM и локальный
   каталог модели MiMo-V2.6-Pro.
 * Локальный NVMe со свободным местом не меньше бюджета кэша (1.5 ТБ по умолчанию;
   фактическая граница — свободное место на конечном диске общего хранилища ВМ).
@@ -48,7 +48,7 @@ NVMe для кэша. Оставьте как есть, если NVMe на ме�
 (`KVP_MODEL_REVISION`, `KVP_TOKENIZER_REVISION`, `KVP_CHAT_TEMPLATE_DIGEST`):
 
 ```bash
-bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
+bash "$REPO/scripts/setup-identity.sh" "$HOME/models/<your-model-dir>"
 ```
 
 Детерминированные отпечатки выводятся из реально лежащих файлов (индекс весов,
@@ -63,7 +63,7 @@ bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
 
 ```bash
 export KVP_MODEL_REVISION="$(curl -fsSL https://huggingface.co/api/models/XiaomiMiMo/MiMo-V2.6-Pro-MOPD | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')"
-bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
+bash "$REPO/scripts/setup-identity.sh" "$HOME/models/<your-model-dir>"
 ```
 
 ## 4. Устанавливаем LMCache CLI
@@ -76,7 +76,7 @@ export PATH="$HOME/.venvs/lmcache/bin:$PATH"
 ```
 
 Для создания venv требуется Python 3.12 (runtime production-образа и то, на что
-  ориентирован `requirements-lmcache.txt`). На Debian 12 системный Python — 3.11:
+  ориентирован `requirements-lmcache.txt`). На Debian/Ubuntu (tested on Debian 12) системный Python — 3.11:
   установите интерпретатор 3.12 (например, из bookworm-backports или через pyenv)
   и используйте `python3.12 -m venv ~/.venvs/lmcache`. Пакет `python3-venv`
   на Debian ставится отдельно.
@@ -99,7 +99,7 @@ bash "$REPO/scripts/preflight.sh"
 автоматически:
 
 ```bash
-KVP_MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD" bash "$REPO/scripts/preflight.sh"
+KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 ```
 
 Ручного копирования здесь не требуется: `setup-identity.sh` (шаг 3) уже
@@ -139,7 +139,7 @@ bash "$REPO/scripts/start-cache.sh"
 ```bash
 cd "$REPO"
 export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
-export MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD"
+export MODEL_DIR="$HOME/models/<your-model-dir>"
 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
 

@@ -14,7 +14,7 @@
 
 ## 0. 前提条件
 
-* Debian 主机，配备 4× RTX PRO 6000、Docker、固定的 vLLM 镜像和
+* Linux 主机（任意发行版），配备 NVIDIA GPU、Docker、固定的 vLLM 镜像和
   MiMo-V2.6-Pro 本地模型目录。
 * 本地 NVMe 可用空间不少于缓存预算（默认 1.5 TB）；实际边界为固定设备上的可用空间。
 * `sikkatu/recipes` 的生产配方已在磁盘上（kv-persistence 脚本仅使用其
@@ -45,7 +45,7 @@ cp "$REPO/configs/generic/cache.env" "$REPO/configs/generic/cache.env.local"
 （`KVP_MODEL_REVISION`、`KVP_TOKENIZER_REVISION`、`KVP_CHAT_TEMPLATE_DIGEST`）：
 
 ```bash
-bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
+bash "$REPO/scripts/setup-identity.sh" "$HOME/models/<your-model-dir>"
 ```
 
 从磁盘上实际存在的文件（权重索引、分词器文件、按单一文档化算法处理的聊天模板）
@@ -57,7 +57,7 @@ bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
 
 ```bash
 export KVP_MODEL_REVISION="$(curl -fsSL https://huggingface.co/api/models/XiaomiMiMo/MiMo-V2.6-Pro-MOPD | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')"
-bash "$REPO/scripts/setup-identity.sh" "$HOME/models/MiMo-V2.6-Pro-MOPD"
+bash "$REPO/scripts/setup-identity.sh" "$HOME/models/<your-model-dir>"
 ```
 
 ## 4. 安装 LMCache CLI
@@ -70,7 +70,7 @@ export PATH="$HOME/.venvs/lmcache/bin:$PATH"
 ```
 
 创建 venv 需要 Python 3.12（生产镜像的运行时，也是
-  `requirements-lmcache.txt` 的目标版本）。Debian 12 系统 Python 为 3.11：
+  `requirements-lmcache.txt` 的目标版本）。Debian/Ubuntu (tested on Debian 12) 系统 Python 为 3.11：
   请另行安装 3.12 解释器（如 bookworm-backports 或 pyenv），改用
   `python3.12 -m venv ~/.venvs/lmcache`。Debian 上 `python3-venv` 需单独安装。
 
@@ -89,7 +89,7 @@ bash "$REPO/scripts/preflight.sh"
 具体内容。带模型目录运行一次 —— 聊天模板摘要会自动计算：
 
 ```bash
-KVP_MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD" bash "$REPO/scripts/preflight.sh"
+KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 ```
 
 此处不需要手动复制：`setup-identity.sh`（步骤 3）已写入 digest；
@@ -127,7 +127,7 @@ bash "$REPO/scripts/start-cache.sh"
 ```bash
 cd "$REPO"
 export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
-export MODEL_DIR="$HOME/models/MiMo-V2.6-Pro-MOPD"
+export MODEL_DIR="$HOME/models/<your-model-dir>"
 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
 

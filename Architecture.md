@@ -8,7 +8,7 @@
 Chat client (OpenAI-compatible, long message history)
    │  /v1/chat/completions
    ▼
-vLLM  (TP4, MiMo-V2.6-Pro; production recipe untouched)
+vLLM  (TP4 or any parallelism, any served model; production recipe untouched)
    │  --kv-transfer-config: LMCacheMPConnector
    │  (kv_connector_module_path pins the LMCache-shipped connector)
    ▼
