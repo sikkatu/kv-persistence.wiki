@@ -34,7 +34,7 @@ incompatible (a cache miss — never wrong data). Empty value = error.
 | `KVP_MODEL_REVISION` | full 40-hex SHA | the pinned weights commit |
 | `KVP_TOKENIZER_NAME` | name/path | usually same repo |
 | `KVP_TOKENIZER_REVISION` | full 40-hex SHA | same as weights unless deliberately diverged |
-| `KVP_KV_CACHE_DTYPE` | resolved dtype | `fp16` / `bf16` / `fp8`; `auto` is rejected |
+| `KVP_KV_CACHE_DTYPE` | resolved dtype | the ENGINE's KV cache dtype: `fp16` / `bf16` / `fp8`; `auto` is rejected. This is the KV format vLLM computes — it is NOT the L2 storage codec (see `LMCACHE_L2_SERDE` below). `fp8` here is a legitimate engine dtype and is NOT related to lossy L2 compression. |
 | `KVP_BLOCK_SIZE` | int | KV block size in tokens (from engine log) |
 | `KVP_NUM_KV_HEADS` | int | from model config |
 | `KVP_HEAD_DIM` | int | from model config |
@@ -74,15 +74,22 @@ required): `none` — nothing; `zstd` — `zstandard` only; `lz4` — `lz4` only
 Raising it needs free disk first. Lowering it below current usage rejects new
 stores immediately; eviction then sweeps down to the target.
 
-## Per-namespace quota (multi-model fairness)
-
+## Per-namespace quota (multi-model fairness) — policy layer, not enforcement
 ```bash
-bash scripts/budget-report.sh quota --set-namespace kvp-<hash> --gb 200
+bash scripts/budget-report.sh quota --set-namespace=NAME --gb 200
 bash scripts/budget-report.sh quota                                  # list
 ```
+Namespace names come from `budget-report.sh status` (field `namespaces`); use the
+`--namespace=NAME` form because real names often start with `-`.
 
-Without quotas every namespace draws from the shared budget; with them, one model
-cannot crowd out another.
+**What quotas do and do not do.** Quotas are a **policy and accounting layer**:
+they record a per-namespace limit and let the reports show which namespace is
+exceeding it. They are **NOT wired into the production write path** — the
+`BudgetLedger.admit()` decision is not invoked by the LMCache adapter, so a
+namespace can exceed its quota and nothing will reject the write. The only hard
+capacity bound enforced on writes is the adapter's `max_capacity_gb`
+(`KVP_CACHE_BUDGET_GB`) for L2 as a whole. Treat quotas as planning/accounting
+tooling until an integration test proves enforcement.
 
 ## Environment overrides
 

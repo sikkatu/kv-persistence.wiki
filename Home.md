@@ -43,7 +43,7 @@ Chat client → vLLM (TP4) → LMCacheMPConnector → lmcache server (separate p
 
 ## Status
 
-Implementation complete, offline tests green (59 unit tests). Acceptance hardware
+Implementation complete, offline tests green (147 unit tests). Acceptance hardware
 runs on 4× RTX PRO 6000 with MiMo-V2.6-Pro are scripted in
 `scripts/test-recovery.sh` / `scripts/benchmark.sh` and are run by the operator.
 Unverified capabilities are labelled honestly — untested things are never claimed

@@ -34,7 +34,7 @@
 | `KVP_MODEL_REVISION` | 完整 40 位十六进制 SHA | 固定的权重提交 |
 | `KVP_TOKENIZER_NAME` | 名称/路径 | 通常同一仓库 |
 | `KVP_TOKENIZER_REVISION` | 完整 40 位十六进制 SHA | 除非刻意分离，与权重一致 |
-| `KVP_KV_CACHE_DTYPE` | 已解析类型 | `fp16` / `bf16` / `fp8`；拒绝 `auto` |
+| `KVP_KV_CACHE_DTYPE` | 已解析类型 | **引擎的** KV 缓存类型：`fp16` / `bf16` / `fp8`；拒绝 `auto`。这是 vLLM 计算的 KV 格式 —— **不是** L2 存储编解码（见下方 `LMCACHE_L2_SERDE`）。此处的 `fp8` 是合法的引擎类型，与有损 L2 压缩无关。 |
 | `KVP_BLOCK_SIZE` | 整数 | KV 块大小（token 数，取自引擎日志） |
 | `KVP_NUM_KV_HEADS` | 整数 | 取自模型配置 |
 | `KVP_HEAD_DIM` | 整数 | 取自模型配置 |
@@ -74,14 +74,20 @@
 提高上限需先确认磁盘空间。降低到当前用量以下会立即拒绝新写入；
 淘汰机制随后清理至目标水位。
 
-## 按命名空间配额（多模型公平性）
-
+## 按命名空间配额（多模型公平性）—— 策略层，不是强制执行
 ```bash
-bash scripts/budget-report.sh quota --set-namespace kvp-<hash> --gb 200
+bash scripts/budget-report.sh quota --set-namespace=NAME --gb 200
 bash scripts/budget-report.sh quota                                  # 列表
 ```
+命名空间名称来自 `budget-report.sh status`（`namespaces` 字段）；请使用
+`--namespace=NAME` 形式，因为真实名称通常以 `-` 开头。
 
-不设配额时每个命名空间共享总预算；设配额后单个模型无法挤占其他模型。
+**配额做什么、不做什么。** 配额是一个**策略与核算层**：它们记录按命名空间的
+限制，并让报告显示哪个命名空间超出限制。它们**未接入生产写入路径** ——
+`BudgetLedger.admit()` 的判定不会被 LMCache 适配器调用，因此命名空间可以超过
+配额而没有任何东西拒绝该写入。唯一在写入时强制执行的硬容量边界是适配器的
+`max_capacity_gb`（`KVP_CACHE_BUDGET_GB`）对整个 L2 的限制。在集成测试证明
+强制执行之前，把配额视为规划/核算工具。
 
 ## 环境变量覆盖
 

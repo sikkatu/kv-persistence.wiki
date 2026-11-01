@@ -57,10 +57,16 @@ Check in order:
 5. `KVP_PERSIST_ENABLED` is `true` (`start-cache.sh` warns otherwise).
 
 ## Disk full / rejected stores
-
-`free_bytes: 0` in the report, or the adapter logs rejections at the hard cap — raise
-`KVP_CACHE_BUDGET_GB` (respects the the real bound is free space on the shared VM disk (same volume holds Docker, the model and the OS)) or purge old namespaces explicitly.
-Never delete individual files inside the cache root while the service runs.
+`free_bytes: 0` in the report, or the adapter logs rejections at the hard cap —
+raise `KVP_CACHE_BUDGET_GB` or purge old namespaces explicitly. The hard cap is
+`max_capacity_gb` in the L2 adapter: once usage reaches it, new stores are
+rejected (serving continues without new cache writes). Eviction at the soft
+threshold (90 %) usually reclaims space first, but it is NOT a guarantee against
+filling the DISK itself — the real bound is the free space on the volume that
+holds `KVP_CACHE_ROOT` (on the reference host that volume also holds Docker, the
+model and the OS). Keep a free-space margin, and lower the budget if the disk
+runs low. Never delete individual files inside the cache root while the service
+runs.
 
 ## Eviction seems too eager (or not eager enough)
 

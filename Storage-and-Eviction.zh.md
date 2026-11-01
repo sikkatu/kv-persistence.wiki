@@ -29,16 +29,22 @@
 kv-persistence 的任何脚本都不会触碰它们。
 
 ## 容量核算
-* `KVP_CACHE_ROOT` 下每个 KV 块对象一个文件（临时文件 + 原子重命名）。
-* 没有单独的磁盘索引 —— 确定性文件命名空间本身就是索引，启动时惰性重建。
-  索引/元数据开销已计入 `used_bytes`。
-* 并发写入安全：即使并行请求，只要会超出硬上限，记账器就会拒绝写入。
+* `KVP_CACHE_ROOT` 下每个 KV 块对象一个文件（临时文件 + 原子重命名）。适配器
+  nixl_store_dynamic 写入**扁平的 `*.bin` 文件** —— 没有按命名空间的子目录；
+  身份命名空间编码在文件名前缀中（净化后的模型名）。
+* 没有单独的磁盘索引 —— 确定性文件名本身就是索引，启动时惰性重建。
+  `used_bytes` 是真实缓存文件大小之和（加上遗留的 `kvp-*` 目录，如有）；
+  没有单独的“索引开销”条目。
+* **写入的准入由 LMCache 适配器**通过 `max_capacity_gb`（L2 硬上限）强制执行：
+  超出的写入被拒绝。仓库自带的 `BudgetLedger` 为报告和规划计算相同数字，但
+  **未接入**生产写入路径 —— 不要依赖它来拦截写入。
 * 崩溃残余：被强杀（SIGKILL、OOM、断电）后，适配器可能留下
   `<final>.bin.tmp.<uuid>` —— 未能重命名的文件。它们**不**属于缓存索引
   （绝不会作为 KV 返回），但确实**占用磁盘**，因此 `status` 单独报告它们
   （`tmp_files`、`tmp_files_bytes`）。删除：`purge --tmp --yes`（保留所有真实
-  缓存文件）或 `purge --all --yes`；两条命令都会跳过最近 15 分钟内修改过的
-  文件，以防有写入正在进行。
+  缓存文件）或 `purge --all --yes`。两条命令都会跳过最近 15 分钟内修改过的
+  文件 —— 这是防止删除进行中写入的**启发式**保护，而非绝对锁（写入时间超过
+  窗口、或检查与删除之间的竞态在理论上仍可能发生）。
 随时查看报告：
 
 ```bash
@@ -49,25 +55,30 @@ bash scripts/budget-report.sh status
 `tmp_files`、`tmp_files_bytes`。
 
 ## 自动淘汰（强制、始终开启）
-
 * 后台线程监视 `get_usage()`。超过 `trigger_watermark` 后，策略淘汰直至
   用量下降 `eviction_ratio`。
-* 服务内策略为** LRU **（适配器原生），作用于已存块键。
-* 细粒度排序（`implementation/kvpersist/retention.py`）在有逐条统计的地方
-  按实测价值排序：新鲜度（24 小时衰减）、复用次数、前缀长度（命中收益）
-  和存储成本。长且高频复用的前缀留下；过时/罕见/巨大无用条目先走。
-  该策略及其保证由单元测试覆盖。
+* **生产环境中真正运行的策略是 LRU**（适配器原生，位于 LMCache 内部），
+  作用于已存块键。长且高频复用的历史仅受 LRU 新近度规则保护 —— 目前没有
+  额外的基于价值的防护。
+* 基于价值的排序（`implementation/kvpersist/retention.py`）是一个**独立的
+  规划机制，未接入生产淘汰路径**：它按新鲜度（24 小时衰减）、复用次数、
+  前缀长度和存储成本排序，并由单元测试覆盖 —— 但今天删除块的是 LMCache
+  自己的 LRU。不要指望长而有价值的前缀因它而幸存。
 * 存储压力告警：状态报告中 `soft_pressure: true`；启动器在文件系统空闲
   空间低于预算时也会在启动时告警。
-
 ### 手动清理 —— 仅显式执行
-
 ```bash
-bash scripts/budget-report.sh purge --namespace kvp-<hash> --yes
+bash scripts/budget-report.sh status                    # 查看真实命名空间名称
+bash scripts/budget-report.sh purge --namespace=NAME --yes
 bash scripts/budget-report.sh purge --all --yes
+bash scripts/budget-report.sh purge --tmp --yes         # 仅崩溃残余
 ```
-
-需要 `--yes`。删除范围严格限定在 `KVP_CACHE_ROOT` 内的 `kvp-*` 目录 ——
+缓存布局是**扁平的**：`*.bin` 文件直接位于 `KVP_CACHE_ROOT` 下，命名空间是
+文件名前缀（净化后的模型名，例如 `--models--MyModel--a84fadf1`）。真实名称
+请从 `status` → `namespaces` 获取，不要猜测。由于真实名称通常**以 `-` 开头**，
+请用 `--namespace=NAME` 形式或位置参数（`purge --namespace=NAME --yes` /
+`purge NAME --yes`），不要用 `--namespace NAME`。匹配是**精确**的（不做子串
+匹配）。需要 `--yes`。删除范围严格限定在 `KVP_CACHE_ROOT` 内的缓存文件 ——
 其他路径一律拒绝并返回退出码 2。启动绝不会自动清空缓存。
 
 ## 去重与共享块
@@ -83,14 +94,16 @@ LMCache 以内容派生键存储块：相同块内容 ⇒ 相同键 ⇒ 一个�
   （`tests/integration/test_dedup.py`）。
 
 ## 命名空间与清理策略
-
-每个兼容性身份对应一个 `kvp-<hash>` 目录。版本变更会创建新命名空间；
-旧命名空间绝不自动删除（策略已记录：清理是管理员的显式决定）：
-
+缓存布局是**扁平的**：`KVP_CACHE_ROOT` 下每个 KV 块一个 `*.bin` 文件，
+身份命名空间是文件名前缀（净化后的模型名，例如 `--models--MyModel--a84fadf1`）。
+版本变更会创建新命名空间（新的文件名前缀）；旧命名空间绝不自动删除
+（策略已记录：清理是管理员的显式决定）：
 ```bash
-bash scripts/budget-report.sh status      # 列出命名空间名称
-bash scripts/budget-report.sh purge --namespace kvp-<hash> --yes
+bash scripts/budget-report.sh status      # 列出命名空间名称（"namespaces" 字段）
+bash scripts/budget-report.sh purge --namespace=NAME --yes
 ```
+请使用 `--namespace=NAME`（`=` 形式）或位置参数 —— 真实命名空间名通常**以 `-`
+开头，`--namespace NAME` 会被解析成选项。
 
 ## 修改上限
 

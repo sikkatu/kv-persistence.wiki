@@ -55,10 +55,14 @@ docker run --rm --entrypoint lmcache "$IMAGE" server --help
 5. `KVP_PERSIST_ENABLED` 为 `true`（否则 `start-cache.sh` 会警告）。
 
 ## 磁盘满 / 写入被拒
-
-报告中 `free_bytes: 0`，或适配器在硬上限处记录拒绝 ——提高
-`KVP_CACHE_BUDGET_GB`（顺应固定设备的可用空间），或显式清理旧命名空间。
-服务运行期间切勿手动删除缓存根目录里的个别文件。
+报告中 `free_bytes: 0`，或适配器在硬上限处记录拒绝 —— 提高
+`KVP_CACHE_BUDGET_GB` 或显式清理旧命名空间（`purge --namespace=NAME --yes`，
+名称来自 `status`）。硬上限是 L2 适配器中的 `max_capacity_gb`：一旦用量达到
+它，新写入被拒绝（服务继续运行，只是不再写入缓存）。软阈值（90%）的淘汰
+通常会先回收空间，但这**不是**防止把**磁盘本身**写满的保证 —— 真正的边界是
+存放 `KVP_CACHE_ROOT` 的卷上的可用空间（在参考主机上该卷还存放 Docker、
+模型和系统）。请保留可用空间余量，磁盘紧张时调低预算。服务运行期间切勿
+手动删除缓存根目录里的个别文件。
 
 ## 淘汰太激进（或太迟钝）
 

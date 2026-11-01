@@ -30,18 +30,26 @@ The budget covers ONLY persistent KV-cache data. Model weights, the OS and other
 files are never accounted here and are never touched by any kv-persistence script.
 
 ## Capacity accounting
-* One file per KV chunk object under `KVP_CACHE_ROOT` (temp file + atomic rename).
-* No separate on-disk index — the deterministic file namespace IS the index; it is
-  rebuilt lazily at startup. Index/metadata overhead is included in `used_bytes`.
-* Concurrency-safe admission: the ledger refuses writes once the hard cap would be
-  exceeded, even under parallel requests.
+* One file per KV chunk object directly under `KVP_CACHE_ROOT` (temp file + atomic
+  rename). The nixl_store_dynamic adapter writes **flat `*.bin` files** — there are
+  no per-namespace subdirectories; the identity namespace is encoded in the file
+  name prefix (the sanitized model name).
+* No separate on-disk index — the deterministic file names ARE the index; it is
+  rebuilt lazily at startup. `used_bytes` is the sum of the real cache file sizes
+  (plus legacy `kvp-*` dirs if any); there is no separate "index overhead" line.
+* **Admission is enforced by the LMCache adapter** via `max_capacity_gb` (the hard
+  L2 bound): stores above it are rejected. The repo's own `BudgetLedger` computes
+  the same numbers for reporting and planning but is NOT wired into the production
+  write path — do not rely on it to block writes.
 * Crash leftovers: after a hard kill (SIGKILL, OOM, power loss) the adapter can
   leave `<final>.bin.tmp.<uuid>` files it never got to rename. They are NOT part
   of the cache index (never returned as KV) but they DO consume disk, so
   `status` reports them separately (`tmp_files`, `tmp_files_bytes`). Remove them
-  with `purge --tmp --yes` (keeps every real cache file) or `purge --all --yes`;
-  both skip files modified within the last 15 minutes in case an active write is
-  still in progress.
+  with `purge --tmp --yes` (keeps every real cache file) or `purge --all --yes`.
+  Both skip files modified within the last 15 minutes — a **heuristic** guard
+  against deleting an in-flight write, not an absolute lock (a write lasting
+  longer than the window, or a race between the check and the delete, is still
+  theoretically possible).
 
 Report at any time:
 
@@ -53,28 +61,37 @@ Fields: `used_bytes`, `free_bytes`, `usage_fraction`, `soft_pressure`,
 `tmp_files`, `tmp_files_bytes`.
 
 ## Automatic eviction (mandatory, always on)
-
 * A background thread watches `get_usage()`. Above `trigger_watermark` the policy
   evicts until usage drops by `eviction_ratio`.
-* In-service policy is **LRU** over stored chunk keys (adapter-native).
-* Fine-grained ranking (`implementation/kvpersist/retention.py`) orders entries by
-  measured value where per-entry statistics exist: recency (24 h decay),
-  reuse count, prefix length (benefit of a hit) and storage cost. Long frequently
-  reused prefixes survive; stale/rare/huge-useless entries go first. The policy and
-  its guarantees are covered by unit tests.
+* **The policy that actually runs in production is LRU** over stored chunk keys
+  (adapter-native, inside LMCache). Long frequently reused histories are protected
+  only by LRU's recency rule — there is no additional value-based guard active yet.
+* Value-based ranking (`implementation/kvpersist/retention.py`) is a **separate
+  planning mechanism, NOT integrated into the production eviction path**: it
+  orders entries by recency (24 h decay), reuse count, prefix length and storage
+  cost, and is covered by unit tests — but LMCache's own LRU is what deletes
+  chunks today. Do not assume long valuable prefixes survive because of it.
 * Storage-pressure warnings: `soft_pressure: true` in the status report; the
   launcher also warns at startup when filesystem free space is below the budget.
 
 ### Manual cleanup — explicit only
 
 ```bash
-bash scripts/budget-report.sh purge --namespace kvp-<hash> --yes
+bash scripts/budget-report.sh status                    # see real namespace names
+bash scripts/budget-report.sh purge --namespace=NAME --yes
 bash scripts/budget-report.sh purge --all --yes
+bash scripts/budget-report.sh purge --tmp --yes         # crash leftovers only
 ```
 
-Requires `--yes`. Deletion is confined to `kvp-*` directories inside
-`KVP_CACHE_ROOT` — anything else is refused with exit code 2. Startup NEVER wipes
-the cache automatically.
+The cache layout is FLAT: `*.bin` files sit directly under `KVP_CACHE_ROOT`, and a
+namespace is the file-name prefix (the sanitized model name, e.g.
+`--models--MyModel--a84fadf1`). Get the actual names from `status` →
+`namespaces` — never guess them. Because real names often START WITH `-`, pass
+the value as `--namespace=NAME` or as a positional argument
+(`purge --namespace=NAME --yes` / `purge NAME --yes`), never as
+`--namespace NAME`. Matching is EXACT (no substring matching). Requires `--yes`.
+Deletion is confined to cache files inside `KVP_CACHE_ROOT`; everything else is
+rejected with exit code 2. Startup NEVER wipes the cache automatically.
 
 ## Deduplication & shared blocks
 
@@ -91,15 +108,17 @@ prefix share their objects physically:
   (`tests/integration/test_dedup.py`).
 
 ## Namespaces and cleanup policy
-
-Each compatibility identity maps to one `kvp-<hash>` directory. A revision change
-creates a NEW namespace; old ones are NEVER auto-deleted (documented policy:
-cleanup is an explicit admin decision):
-
+The cache layout is FLAT: one `*.bin` file per KV chunk directly under
+`KVP_CACHE_ROOT`, and the identity namespace is the file-name prefix (the
+sanitized model name, e.g. `--models--MyModel--a84fadf1`). A revision change
+creates a NEW namespace (a new file-name prefix); old ones are NEVER auto-deleted
+(documented policy: cleanup is an explicit admin decision):
 ```bash
-bash scripts/budget-report.sh status      # list namespace names
-bash scripts/budget-report.sh purge --namespace kvp-<hash> --yes
+bash scripts/budget-report.sh status      # list namespace names (the "namespaces" field)
+bash scripts/budget-report.sh purge --namespace=NAME --yes
 ```
+Use `--namespace=NAME` (the `=` form) or the positional form — real namespace
+names often START WITH `-`, and `--namespace NAME` would be parsed as an option.
 
 ## Changing the limit
 
