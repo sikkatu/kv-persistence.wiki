@@ -29,20 +29,24 @@
 kv-persistence 的任何脚本都不会触碰它们。
 
 ## 容量核算
-
 * `KVP_CACHE_ROOT` 下每个 KV 块对象一个文件（临时文件 + 原子重命名）。
 * 没有单独的磁盘索引 —— 确定性文件命名空间本身就是索引，启动时惰性重建。
   索引/元数据开销已计入 `used_bytes`。
 * 并发写入安全：即使并行请求，只要会超出硬上限，记账器就会拒绝写入。
-
+* 崩溃残余：被强杀（SIGKILL、OOM、断电）后，适配器可能留下
+  `<final>.bin.tmp.<uuid>` —— 未能重命名的文件。它们**不**属于缓存索引
+  （绝不会作为 KV 返回），但确实**占用磁盘**，因此 `status` 单独报告它们
+  （`tmp_files`、`tmp_files_bytes`）。删除：`purge --tmp --yes`（保留所有真实
+  缓存文件）或 `purge --all --yes`；两条命令都会跳过最近 15 分钟内修改过的
+  文件，以防有写入正在进行。
 随时查看报告：
 
 ```bash
 bash scripts/budget-report.sh status
 ```
-
 字段：`used_bytes`、`free_bytes`、`usage_fraction`、`soft_pressure`、
-`per_namespace_bytes`、`evictions`、`reclaimed_bytes`、`rejected_writes`。
+`per_namespace_bytes`、`evictions`、`reclaimed_bytes`、`rejected_writes`、
+`tmp_files`、`tmp_files_bytes`。
 
 ## 自动淘汰（强制、始终开启）
 

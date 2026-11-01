@@ -80,10 +80,37 @@ python3 "$REPO/implementation/prompt_probe.py" --tokenizer "$MODEL_DIR" \
 为了缓存而截断历史是被禁止的。
 
 ## 损坏文件的恢复
-
 损坏是可容忍的：未命中即重新计算。要手动清理：停止缓存服务，
 执行 `bash scripts/budget-report.sh purge --all --yes`，再启动。
-绝不会自动发生。
+绝不会自动发生。无损编解码的帧还携带 CRC32：损坏或被截断的帧会在读取时
+被检测并报告为缓存未命中 —— 绝不会作为错误的 KV 返回。
+
+## 无损编解码问题
+* `CodecError: zstandard/lz4 python bindings not installed` —— **所选**编解码
+  需要其 Python 包（`zstd` → `zstandard`，`lz4` → `lz4`）。在 lmcache 的 venv
+  中安装它，或回退到 `LMCACHE_L2_SERDE=none`（逐字节精确的原始模式，完全不
+  需要依赖）。检查在服务器启动前运行，绝不会要求未使用的编解码：`none` 模式
+  不需要任何压缩包。
+* `LMCACHE_L2_SERDE=... is LOSSY and is not supported` —— 预期行为：本项目仅
+  支持无损。请使用 `none`、`zstd` 或 `lz4`。
+* 切换编解码后缓存命中消失 —— 预期且安全：编解码属于缓存身份命名空间，旧块
+  变为缓存 miss。重新存储它们（或切回原编解码）—— 绝不会错误命中。
+* 压缩后磁盘未变小 —— 编解码只压缩真正可压缩的内容；不可压缩的块按原样存储
+  并填充到 4 KiB 页边界。在很小的块上，28 字节的头部可能占主导。
+
+## 磁盘占用高于预期，但缓存文件无法解释
+被强杀（SIGKILL、OOM、断电）后，适配器可能留下 `<final>.bin.tmp.<uuid>` ——
+未能原子重命名的文件。上游仅在**干净**关闭时清扫它们。用
+`bash scripts/budget-report.sh status`（字段 `tmp_files` / `tmp_files_bytes`）
+检查，用 `purge --tmp --yes`（仅清残余）或 `purge --all --yes` 删除。
+两条命令都**跳过**最近 15 分钟内修改过的 `*.tmp.*`：这可能是进行中的 DMA
+写入。稍后再运行一次 purge。
+
+## Grafana 无数据
+在缓存服务推送遥测之前该栈是被动的。用 `USE_OBSERVABILITY=1`（或
+`KVP_OTLP_ENDPOINT=http://localhost:4320`）启动缓存并检查日志中的 `[kvp]`
+横幅。Docker 模式下 `start-cache.sh` 会自动把 `localhost` 改写为
+`host.docker.internal`。栈的所有端口仅绑定 127.0.0.1（回环契约）。
 
 ## 缓存未命中矩阵（为什么缓存"失效"了？）
 

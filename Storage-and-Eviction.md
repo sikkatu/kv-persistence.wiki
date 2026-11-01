@@ -30,21 +30,27 @@ The budget covers ONLY persistent KV-cache data. Model weights, the OS and other
 files are never accounted here and are never touched by any kv-persistence script.
 
 ## Capacity accounting
-
 * One file per KV chunk object under `KVP_CACHE_ROOT` (temp file + atomic rename).
 * No separate on-disk index — the deterministic file namespace IS the index; it is
   rebuilt lazily at startup. Index/metadata overhead is included in `used_bytes`.
 * Concurrency-safe admission: the ledger refuses writes once the hard cap would be
   exceeded, even under parallel requests.
+* Crash leftovers: after a hard kill (SIGKILL, OOM, power loss) the adapter can
+  leave `<final>.bin.tmp.<uuid>` files it never got to rename. They are NOT part
+  of the cache index (never returned as KV) but they DO consume disk, so
+  `status` reports them separately (`tmp_files`, `tmp_files_bytes`). Remove them
+  with `purge --tmp --yes` (keeps every real cache file) or `purge --all --yes`;
+  both skip files modified within the last 15 minutes in case an active write is
+  still in progress.
 
 Report at any time:
 
 ```bash
 bash scripts/budget-report.sh status
 ```
-
 Fields: `used_bytes`, `free_bytes`, `usage_fraction`, `soft_pressure`,
-`per_namespace_bytes`, `evictions`, `reclaimed_bytes`, `rejected_writes`.
+`per_namespace_bytes`, `evictions`, `reclaimed_bytes`, `rejected_writes`,
+`tmp_files`, `tmp_files_bytes`.
 
 ## Automatic eviction (mandatory, always on)
 

@@ -84,10 +84,46 @@ prefix — fix serialization at the source or accept the limit. Truncating histo
 to make caching work is forbidden.
 
 ## Corrupted file recovery
-
 Corruption is tolerated: a lookup that misses recomputes. To clean deliberately:
 stop the cache service, `bash scripts/budget-report.sh purge --all --yes`, start
-again. Never happens automatically.
+again. Never happens automatically. Frames written with the lossless codec also
+carry a CRC32: a corrupt or truncated frame is detected at read time and
+reported as a cache miss — never returned as wrong KV.
+
+## Lossless codec problems
+* `CodecError: zstandard/lz4 python bindings not installed` — the SELECTED
+  codec needs its Python package (`zstd` → `zstandard`, `lz4` → `lz4`). Install
+  it in the lmcache venv, or fall back to `LMCACHE_L2_SERDE=none` (byte-exact
+  raw, no extra dependency at all). The check runs before the server starts and
+  never requires an unused codec: a `none` cache needs no compression package.
+* `LMCACHE_L2_SERDE=... is LOSSY and is not supported` — expected: this project
+  is lossless-only. Use `none`, `zstd` or `lz4`.
+* Switched the codec and cache hits disappeared — expected and safe: the codec
+  is part of the cache-identity namespace, so old chunks become a cache miss.
+  Re-store them (or switch back) — never a wrong read.
+* Compressed chunks not smaller on disk — the codec only shrinks what actually
+  compresses; incompressible blocks are stored raw and padded to the 4 KiB page
+  size. On tiny chunks the per-chunk header (28 B) can dominate.
+
+## Disk usage higher than expected, no cache files to explain it
+After a hard kill (SIGKILL, OOM, power loss) the adapter can leave crash
+leftovers: `<final>.bin.tmp.<uuid>` files it never got to atomically rename.
+Upstream sweeps them only on a CLEAN shutdown, so they linger and consume disk
+while staying invisible to the cache index (they are never returned as KV).
+Check with `bash scripts/budget-report.sh status` (fields `tmp_files` and
+`tmp_files_bytes`) and remove them with `bash scripts/budget-report.sh purge
+--tmp --yes` (keeps every real cache file) or `purge --all --yes`.
+Both commands SKIP `*.tmp.*` files modified within the last 15 minutes: a
+recently-modified file may be an active DMA write in progress, and deleting it
+would corrupt that store. Run the purge again later to sweep those once the
+write has finished (or the process has died).
+
+## Grafana shows no data
+The monitoring stack is passive until the cache service pushes telemetry. Start
+the cache with `USE_OBSERVABILITY=1` (or `KVP_OTLP_ENDPOINT=http://localhost:4320`)
+and check `KVP_CACHE_ROOT/lmcache-server.log` for the `[kvp]` banner. In docker
+mode `start-cache.sh` rewrites `localhost` to `host.docker.internal`
+automatically. All stack ports are bound to 127.0.0.1 only (loopback contract).
 
 ## Cache Miss Matrix (why did the cache "stop working"?)
 

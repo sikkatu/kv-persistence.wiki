@@ -23,7 +23,6 @@ Chat client → vLLM (TP4) → LMCacheMPConnector → lmcache server (separate p
   and the index is rebuilt lazily at startup.
 
 ## What it guarantees
-
 * **Persistence across restarts** — data survives both a vLLM restart and a full
   cache-service restart (scenarios A and B in [Persistence & Recovery](Persistence-and-Recovery)).
 * **Bounded storage** — hard cap (1.5 TB default; bound by free space on the SHARED VM disk) with automatic
@@ -31,6 +30,14 @@ Chat client → vLLM (TP4) → LMCacheMPConnector → lmcache server (separate p
 * **Compatibility namespaces** — model revision, tokenizer, KV dtype and chat
   template are part of the cache key. Incompatible configurations never read each
   other's KV data; any uncertainty yields a cache miss, never a wrong hit.
+* **Lossless storage** — the L2 tier is lossless-only. Chunks are stored
+  byte-exact (`LMCACHE_L2_SERDE=none`, the default) or with lossless zstd/lz4
+  compression; lossy quantization (fp8 / turboquant / lbq) is refused at
+  startup. Every frame carries a CRC32: corruption is detected and reported as
+  a cache miss, never returned as wrong KV.
+* **Optional Prometheus + Grafana monitoring** — the official LMCache
+  observability stack (OTel Collector + Tempo + Prometheus + Grafana) ships in
+  `observability/` and comes up with one command; the cache works fine without it.
 * **Model-agnostic core** — the cache-policy layer is separate from model
   integration; new models add configuration, not code.
 

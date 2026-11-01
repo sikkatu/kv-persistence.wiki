@@ -31,8 +31,26 @@ NVMe 上的数据文件会保留。重启后先启动缓存服务（`start-cache
 不是文本形式 —— 但 KV 数据源自提示词，按相同敏感级别对待
 （chmod 700、仅回环管理；见[安全](Security.zh)）。
 
+**磁盘上的 KV 是有损压缩的吗？**
+不是。L2 层只支持无损：块以逐字节精确方式存储（默认）或以无损 zstd/lz4
+压缩存储（估算 1.1–1.4x）。有损量化（fp8 / turboquant / lbq）在启动时被
+拒绝。每个帧携带 CRC32：损坏的帧被报告为缓存未命中，绝不会作为错误的 KV
+返回。
+
+**不压缩时需要压缩包吗？**
+不需要。`LMCACHE_L2_SERDE=none`（默认）的缓存完全不需要任何压缩包。
+`zstd` 只需要 `zstandard`，`lz4` 只需要 `lz4`：启动前的检查只验证所选的
+那一个编解码，绝不要求未使用的那个。
+
+**可以在 Grafana 里看吗？**
+可以 —— `bash scripts/start-observability.sh` 启动官方 LMCache 可观测性栈
+（OTel Collector + Tempo + Prometheus + Grafana），LMCache 仪表盘已自动导入。
+Grafana 位于 `http://localhost:3000`，所有端口仅绑定 127.0.0.1。用
+`USE_OBSERVABILITY=1` 启动缓存以推送指标；缓存不依赖该栈也能完整工作。
+
 **什么测过、在哪里测的？**
-59 个单元测试（身份、预算、保留、配置一致性、内容指纹哈希、脚本顺序）在任何机器可跑；集成测试需要 `lmcache` CLI；
+单元测试套件（身份、预算、保留、配置一致性、无损 serde 帧、cache_salt 文件名、
+tmp 文件核算）在任何机器可跑；集成测试需要 `lmcache` CLI；
 验收/恢复测试需要 GPU 主机（`KVP_HARDWARE=1`）。状态标签如实标注 ——
 见仓库中的 `docs/final-report.md`。
 

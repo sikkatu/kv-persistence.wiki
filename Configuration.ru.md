@@ -55,7 +55,15 @@
 | `LMCACHE_EVICTION_POLICY` | `LRU` | оба уровня |
 | `LMCACHE_EVICTION_TRIGGER_WATERMARK` | `0.9` | мягкий порог L2 |
 | `LMCACHE_EVICTION_RATIO` | `0.1` | возврат за цикл |
-| `LMCACHE_L2_SERDE` | `none` | `none` = KV байт-в-байт; `fp8` экономит диск ценой качества декодирования |
+| `LMCACHE_L2_SERDE` | `none` | Кодек L2, **только lossless**: `none` = байт-точный сырой KV; `zstd` / `lz4` = lossless-сжатие (оценка 1.1–1.4x). Lossy-кодеки (fp8 / turboquant / lbq) отвергаются при старте. Кодек входит в namespace идентичности кэша. |
+| `KVP_L2_COMPRESS_LEVEL` | `3` | уровень zstd (1–19, lz4 игнорирует) |
+| `USE_LOSSLESS_SERDE` | *(не задано)* | операторский переключатель: `1`/`zstd` = zstd, `lz4` = lz4, `0`/пусто = оставить `LMCACHE_L2_SERDE`. Применяется только когда `LMCACHE_L2_SERDE` не экспортирован (env выигрывает). |
+| `KVP_OTLP_ENDPOINT` | *(не задано)* | OTLP gRPC endpoint для метрик кэша (например `http://localhost:4320`). Телеметрия по умолчанию выключена. |
+| `USE_OBSERVABILITY` | *(не задано)* | `1` = сокращение для `KVP_OTLP_ENDPOINT=http://localhost:4320` |
+| `LMCACHE_OTLP_ENDPOINT` | *(не задано)* | тот же endpoint под именем LMCACHE_*; выигрывает у `KVP_OTLP_ENDPOINT` |
+
+**Зависимости кодеков** (fail-fast до старта, требуется только выбранный):
+`none` — ничего; `zstd` — только `zstandard`; `lz4` — только `lz4`.
 
 ## Как изменить лимит кэша
 

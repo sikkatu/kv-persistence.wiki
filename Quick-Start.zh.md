@@ -105,6 +105,32 @@ bash "$REPO/scripts/start-cache.sh"
 中断它；日志和 pid 位于 `KVP_CACHE_ROOT` 下。此前缓存的数据会被
 保留 —— 启动绝不会清空缓存。
 
+### 可选：无损压缩
+
+默认情况下块以逐字节精确方式存储（`LMCACHE_L2_SERDE=none`）—— 不做任何
+变换，也无额外依赖。若要以无损 zstd 或 lz4 压缩存储（真实 KV 负载上约
+1.1–1.4x 更小）：
+
+```bash
+USE_LOSSLESS_SERDE=1 bash "$REPO/scripts/start-cache.sh"     # zstd
+USE_LOSSLESS_SERDE=lz4 bash "$REPO/scripts/start-cache.sh"   # lz4
+```
+
+第 7 步必须使用同一个开关（它属于缓存身份命名空间）。`zstd` 只需要
+`zstandard` 包，`lz4` 只需要 `lz4`：启动前的检查只要求所选的那一个编解码，
+而 `none` 模式的缓存完全不需要压缩包。每个帧携带 CRC32：损坏会被检测并
+报告为缓存未命中，绝不会作为错误的 KV 返回。
+
+### 可选：Prometheus + Grafana 监控
+
+```bash
+bash "$REPO/scripts/start-observability.sh"
+# Grafana -> http://localhost:3000（匿名 Admin，无需登录）
+```
+
+然后用 `USE_OBSERVABILITY=1` 启动缓存，指标才会流向收集器。栈端口仅绑定
+127.0.0.1。缓存不依赖该栈也能完整工作。
+
 ## 7. 启动带缓存的 vLLM
 
 此步骤的前置条件（三项均必需）：

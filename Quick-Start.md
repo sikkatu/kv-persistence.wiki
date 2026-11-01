@@ -105,14 +105,40 @@ No manual copying is needed here: `setup-identity.sh` (step 3) already wrote
 the digest; the command above simply confirms it matches the model dir.
 
 ## 6. Start the persistent cache service
-
 ```bash
 bash "$REPO/scripts/start-cache.sh"
 ```
-
 The service runs detached (`setsid nohup`), so it survives SSH disconnects and
 closing this terminal; log and pid live under `KVP_CACHE_ROOT`.
 Previously cached data is preserved — startup never wipes the cache.
+
+### Optional: lossless compression
+
+By default chunks are stored byte-exact (`LMCACHE_L2_SERDE=none`) — no
+transform, no extra dependency. To store them with lossless zstd or lz4
+compression instead (roughly 1.1–1.4x smaller on real KV payloads):
+
+```bash
+USE_LOSSLESS_SERDE=1 bash "$REPO/scripts/start-cache.sh"     # zstd
+USE_LOSSLESS_SERDE=lz4 bash "$REPO/scripts/start-cache.sh"   # lz4
+```
+
+The same switch must be used for step 7 (it is part of the cache-identity
+namespace). `zstd` needs only the `zstandard` package, `lz4` only `lz4` — a
+check before start requires exactly the selected codec, and a `none` cache
+needs no compression package at all. Every frame carries a CRC32: corruption
+is detected and reported as a cache miss, never returned as wrong KV.
+
+### Optional: Prometheus + Grafana monitoring
+
+```bash
+bash "$REPO/scripts/start-observability.sh"
+# Grafana -> http://localhost:3000 (anonymous Admin, no login)
+```
+
+Then start the cache with `USE_OBSERVABILITY=1` so metrics flow to the
+collector. The stack ports are bound to 127.0.0.1 only. The cache works fully
+without the stack.
 
 ## 7. Launch vLLM with the cache
 

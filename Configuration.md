@@ -55,7 +55,15 @@ incompatible (a cache miss — never wrong data). Empty value = error.
 | `LMCACHE_EVICTION_POLICY` | `LRU` | both tiers |
 | `LMCACHE_EVICTION_TRIGGER_WATERMARK` | `0.9` | L2 soft threshold |
 | `LMCACHE_EVICTION_RATIO` | `0.1` | reclaim per cycle |
-| `LMCACHE_L2_SERDE` | `none` | `none` = byte-exact KV; `fp8` halves disk at a decode-quality cost |
+| `LMCACHE_L2_SERDE` | `none` | L2 codec, **lossless only**: `none` = byte-exact raw KV; `zstd` / `lz4` = lossless compression (1.1–1.4x estimate). Lossy codecs (fp8 / turboquant / lbq) are refused at startup. The codec is part of the cache-identity namespace. |
+| `KVP_L2_COMPRESS_LEVEL` | `3` | zstd level (1–19, lz4 ignores it) |
+| `USE_LOSSLESS_SERDE` | *(unset)* | operator switch: `1`/`zstd` = zstd, `lz4` = lz4, `0`/empty = keep `LMCACHE_L2_SERDE`. Only applied when `LMCACHE_L2_SERDE` is not exported (env wins). |
+| `KVP_OTLP_ENDPOINT` | *(unset)* | OTLP gRPC endpoint the cache pushes metrics to (e.g. `http://localhost:4320`). Telemetry is off by default. |
+| `USE_OBSERVABILITY` | *(unset)* | `1` = shorthand for `KVP_OTLP_ENDPOINT=http://localhost:4320` |
+| `LMCACHE_OTLP_ENDPOINT` | *(unset)* | same endpoint under the LMCACHE_* name; wins over `KVP_OTLP_ENDPOINT` |
+
+**Codec dependencies** (fail-fast before start, only the selected one is
+required): `none` — nothing; `zstd` — `zstandard` only; `lz4` — `lz4` only.
 
 ## Changing the cache limit
 
