@@ -57,6 +57,12 @@ L2 持久层：nixl_store_dynamic / POSIX → NVMe（KVP_CACHE_ROOT）
 * 聊天模板摘要（渲染后模板的 sha256）
 
 命名空间 = `kvp-<sha256（字段的规范 JSON）的前 32 个十六进制字符>`。
+这是**逻辑**标识符。在 LMCache 存储层，它被转换成 `model_name`
+（`CacheIdentity.lmcache_model_name()`），真正分离磁盘文件的正是它：适配器
+`nixl_store_dynamic` 将文件命名为
+`<safe_model_name>_<kv_rank>_<group>_<chunkhash>.bin`，直接放在
+`KVP_CACHE_ROOT` 下（扁平布局 —— **不存在** `kvp-<hash>` 目录；每个文件名的
+前缀就是携带该命名空间的净化模型名）。
 任何空缺/不确定的字段 ⇒ 缓存未命中（重新计算），绝非错误命中。任一字段改变
 都会进入新命名空间；旧数据变得不可达，但绝不会被自动删除
 （见[存储与淘汰](Storage-and-Eviction.zh)）。

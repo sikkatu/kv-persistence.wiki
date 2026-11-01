@@ -46,10 +46,12 @@ files are never accounted here and are never touched by any kv-persistence scrip
   of the cache index (never returned as KV) but they DO consume disk, so
   `status` reports them separately (`tmp_files`, `tmp_files_bytes`). Remove them
   with `purge --tmp --yes` (keeps every real cache file) or `purge --all --yes`.
-  Both skip files modified within the last 15 minutes — a **heuristic** guard
-  against deleting an in-flight write, not an absolute lock (a write lasting
-  longer than the window, or a race between the check and the delete, is still
-  theoretically possible).
+  In-flight writes are protected by an **active-write registry**
+  (`kvpersist.tmp_guard`): every store registers a marker before its tmp file
+  exists and clears it after the atomic rename, so a registered write is never
+  deleted — however long it runs. A 15-minute mtime window additionally skips
+  recent tmp files from writers that do not use the registry; crash-leftover
+  markers are ignored and swept after an hour.
 
 Report at any time:
 
@@ -104,8 +106,10 @@ prefix share their objects physically:
   key maps to them. If a shared object is eventually evicted (LRU considers the key
   unused), concurrent correctness is preserved: a query that misses simply
   recomputes — a liveness trade-off, never a correctness one.
-* Storage saved by dedup is measurable from `used_bytes` before/after
-  (`tests/integration/test_dedup.py`).
+* Storage saved by dedup is measurable from `used_bytes` before/after: the
+  content-key MODEL is covered by `tests/unit/test_dedup_model.py` (simulation,
+  no LMCache), and `tests/integration/test_l2_dedup_real.py` counts the REAL L2
+  files against a live `lmcache server` (shared prefix chunks written once).
 
 ## Namespaces and cleanup policy
 The cache layout is FLAT: one `*.bin` file per KV chunk directly under

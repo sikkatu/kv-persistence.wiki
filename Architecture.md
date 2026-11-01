@@ -60,6 +60,12 @@ data only lives in one process's memory does NOT satisfy persistence and is not 
 * chat-template digest (sha256 of the rendered template)
 
 The namespace is `kvp-<first 32 hex of sha256(canonical JSON of the fields)>`.
+This is the **logical** identity id. On the LMCache storage level it is
+converted into `model_name` (`CacheIdentity.lmcache_model_name()`), which is
+what actually separates files on disk: the `nixl_store_dynamic` adapter names
+files `<safe_model_name>_<kv_rank>_<group>_<chunkhash>.bin` directly under
+`KVP_CACHE_ROOT` (flat layout — there are NO `kvp-<hash>` directories; the
+prefix of each file name is the sanitized model name carrying this namespace).
 Any empty/uncertain field ⇒ cache MISS (recompute), never a wrong hit. Changing any
 field moves you to a NEW namespace; old data becomes unreachable but is never deleted
 automatically (see [Storage & Eviction](Storage-and-Eviction)).

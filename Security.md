@@ -18,10 +18,10 @@ content is effortful but not impossible.
 | Credentials | never in the repository or cache config; the vLLM API key lives in the recipe's own `live/api_key` (chmod 600, gitignored) |
 | Logging | scripts and admin CLI log keys, sizes and counts only — never prompt text or headers |
 | Namespace isolation | incompatible deployments cannot read each other's KV data |
-| Deletion safety | `purge` refuses paths outside `KVP_CACHE_ROOT/kvp-*` (exit 2) and requires `--yes` |
+| Deletion safety | `purge` refuses paths outside `KVP_CACHE_ROOT` (exit 2) and requires `--yes`. The cache is FLAT: `*.bin` files directly under the root (namespaces are file-name prefixes), plus legacy `kvp-*` dirs if any. Targeted cleanup by EXACT namespace name (`purge --namespace=NAME --yes`), bulk by `purge --all --yes`, crash leftovers by `purge --tmp --yes` (which never touches real cache files or in-flight writes) |
 | Shared storage | unsupported as cache root (preflight warns on network filesystems) |
 | Startup wipe | never happens — preserved across restarts and upgrades |
-| Explicit cleanup | `bash scripts/budget-report.sh purge --all --yes` — manual only |
+| Explicit cleanup | `bash scripts/budget-report.sh purge --namespace=NAME --yes` / `purge --all --yes` / `purge --tmp --yes` — manual only |
 
 ## Rules for operators
 
