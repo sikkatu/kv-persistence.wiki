@@ -119,10 +119,24 @@ while staying invisible to the cache index (they are never returned as KV).
 Check with `bash scripts/budget-report.sh status` (fields `tmp_files` and
 `tmp_files_bytes`) and remove them with `bash scripts/budget-report.sh purge
 --tmp --yes` (keeps every real cache file) or `purge --all --yes`.
-Both commands SKIP `*.tmp.*` files modified within the last 15 minutes: a
-recently-modified file may be an active DMA write in progress, and deleting it
-would corrupt that store. Run the purge again later to sweep those once the
-write has finished (or the process has died).
+Both commands protect in-flight writes with an **active-write registry**
+(`kvpersist.tmp_guard`): every store registers a marker before its tmp file is
+created and clears it after the atomic rename. Liveness works in BOTH launch
+modes (review round 18):
+* **host mode** — the marker records `(pid, process start-time)` and the writer
+  is alive while that exact process exists (`/proc/<pid>` + start-time guard
+  against PID reuse);
+* **docker mode** (`KVP_LAUNCH_MODE=docker`, no `--pid=host`) — the marker
+  records the writer's PID-NAMESPACE id; when the marker belongs to a foreign
+  namespace the host CLI cannot check its PID, so liveness falls back to the
+  marker's own HEARTBEAT (a running store refreshes it every 30 s): a marker
+  touched within 2 minutes is alive, older = crash leftover.
+If liveness cannot be determined at all (no /proc, unreadable marker) the
+marker is kept: safer to retain one tmp file too long than to delete a live
+store. Markers whose writer provably exited are swept after an hour. As a
+second net for writers that do not use the registry (e.g. a bare
+`lmcache server`), `*.tmp.*` files modified within the last 15 minutes are
+skipped — that window is a HEURISTIC, not an absolute lock.
 
 ## Grafana shows no data
 The monitoring stack is passive until the cache service pushes telemetry. Start

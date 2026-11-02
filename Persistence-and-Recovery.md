@@ -78,8 +78,14 @@ back from zero: recovery proves the on-disk index lazy rebuild documented for
 | Observation | Meaning |
 |---|---|
 | `cached_tokens` = 0 | cold (no reuse) |
-| L2/disk read events present, TTFT DOWN | warm (L1 hits) |
-| L2/disk read events present AFTER restart, TTFT DOWN vs cold | recovered from NVMe (this is what we need) |
+| `cached_tokens` > 0, NO L2/disk read events | warm — served from L1/RAM (the cache service survived). This is Scenario A's EXPECTED outcome: the request reuses KV still resident in L1, so nothing has to come from NVMe. It is a memory hit, not a persistence failure. |
+| `cached_tokens` > 0 AND L2 read events after a FULL restart (both services, empty L1) | recovered from NVMe (this is what proves persistence) |
+
+**Scenario A vs B expectations (review round 18):** after a vLLM-only restart
+the cache service and its L1 are still alive, so a healthy system logs
+`Prefetch request completed (L1+L2): N/N retained keys (N L1, 0 L2)` — a pure
+L1 hit. The acceptance script must NOT fail on that; only Scenario B (full
+restart) requires `L2 prefetch load completed` / `(N L1, N L2)` evidence.
 
 ## What invalidates the cache (by design)
 

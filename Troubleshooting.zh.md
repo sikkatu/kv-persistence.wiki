@@ -107,8 +107,19 @@ python3 "$REPO/implementation/prompt_probe.py" --tokenizer "$MODEL_DIR" \
 未能原子重命名的文件。上游仅在**干净**关闭时清扫它们。用
 `bash scripts/budget-report.sh status`（字段 `tmp_files` / `tmp_files_bytes`）
 检查，用 `purge --tmp --yes`（仅清残余）或 `purge --all --yes` 删除。
-两条命令都**跳过**最近 15 分钟内修改过的 `*.tmp.*`：这可能是进行中的 DMA
-写入。稍后再运行一次 purge。
+两条命令都用**活跃写入注册表**（`kvpersist.tmp_guard`）保护进行中的写入：每次写入
+在创建 tmp 文件前登记标记、原子重命名后清除。存活判定在**两种启动模式**下都有效
+（第 18 轮）：
+* **host 模式** —— 标记记录 `(pid, 进程启动时间)`，只要该进程仍在即为存活
+  （`/proc/<pid>` + 启动时间防 PID 复用）；
+* **docker 模式**（`KVP_LAUNCH_MODE=docker`，无 `--pid=host`）—— 标记记录写入进程的
+  PID 命名空间 id；当标记属于外来命名空间时，主机 CLI 无法检查其 PID，因此存活判定
+  回退到标记自身的 HEARTBEAT（写入期间每 30 秒刷新一次）：2 分钟内被触碰过的标记
+  = 存活，更旧 = 崩溃残留。
+若完全无法判定存活（无 /proc、标记不可读）则保留标记：宁可多留一个 tmp 文件，也不
+删除活跃写入的文件。写入者确已退出的标记在一小时后清扫。第二重兜底适用于未使用
+注册表的写入者（例如裸的 `lmcache server`）：最近 15 分钟内修改过的 `*.tmp.*`
+一律跳过 —— 该窗口是**启发式**，不是绝对锁。
 
 ## Grafana 无数据
 在缓存服务推送遥测之前该栈是被动的。用 `USE_OBSERVABILITY=1`（或

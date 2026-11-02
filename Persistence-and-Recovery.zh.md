@@ -74,8 +74,14 @@ bash scripts/benchmark.sh after-vllm-restart 3000     # cached_tokens 必须 > 0
 | 观察 | 含义 |
 |---|---|
 | `cached_tokens` = 0 | 冷（无复用） |
-| 有 L2/磁盘读取事件，TTFT 小 | 热（L1 命中） |
-| 重启*后*有 L2/磁盘读取事件，TTFT 小于冷启动 | 从 NVMe 恢复（我们要的正是这个） |
+| `cached_tokens` > 0，**无** L2/磁盘读取事件 | 热 —— 由 L1/内存提供（缓存服务存活）。这是场景 A 的**预期**结果：请求复用仍在 L1 中的 KV，因此无需从 NVMe 读取。这是内存命中，不是持久化失败。 |
+| `cached_tokens` > 0 且在**完整**重启（两个服务、L1 为空）*之后*有 L2 读取事件 | 从 NVMe 恢复（这才能证明持久化） |
+
+**场景 A 与 B 的预期差异（第 18 轮）：** 仅重启 vLLM 后，缓存服务及其 L1 仍然
+存活，因此健康系统会记录
+`Prefetch request completed (L1+L2): N/N retained keys (N L1, 0 L2)` —— 纯 L1
+命中。验收脚本**不**应因此判失败；只有场景 B（完整重启）才要求
+`L2 prefetch load completed` / `(N L1, N L2)` 证据。
 
 ## 什么会使缓存失效（按设计）
 
