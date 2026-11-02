@@ -16,10 +16,9 @@ if [ "$KV_PERSIST" = "1" ]; then
   MODEL_ARGS=(--model "/models/$KV_PERSIST_NAMESPACE")
   MODEL_ARGS+=(--kv-transfer-config "$KV_TRANSFER_CONFIG")
   MODEL_ARGS+=(--enable-prompt-tokens-details)
-  MODEL_ARGS+=(--block-size "${BLOCK_SIZE:-16}")
+  MODEL_ARGS+=(--block-size "$KV_PERSIST_BLOCK_SIZE")
 fi
 ```
-
 * **ВЫКЛ по умолчанию** — без `KV_PERSIST` или с `0` рецепт ведёт себя
   байт-в-байт как раньше: нет коннектора, нет перемонтирования namespace, нет новых
   аргументов. Обычному запуску не нужны ни `MODEL_DIR`, ни установка kv-persistence.
@@ -30,24 +29,30 @@ fi
      заставлял КАЖДЫЙ деплоь делить один namespace: разные ревизии, KV-dtype или
      геометрии могли читать чужие KV-блоки. С namespace-путём каждая идентичность
      получает свой namespace, а несовместимый деплоь получает БЕЗОПАСНЫЙ промах —
-     никогда неверное чтение. Namespace выводится из
+     при условии, что namespace выведен из фактических аргументов движка
+     (правка ревью: реальные значения KV_CACHE_DTYPE, MAX_MODEL_LEN, block size,
+     TP size передаются в CLI как KVP_* переопределения, а `auto` резолвится в
+     фактический dtype модели). Namespace выводится из
      `python3 -m kvpersist.cli model-name` (проверенный хэш идентичности), если
      найден клон kv-persistence (`KVP_REPO_ROOT` или `~/kv-persistence`), иначе —
      из детерминированного хэша полей совместимости KV (config.json, индексы весов
-     + размеры шардов, kv-dtype, max-model-len, block size). Поэтому для
-     `KV_PERSIST=1` **обязателен** `MODEL_DIR`.
+     + размеры шардов, tokenizer-файлы, chat template, kv-dtype, max-model-len,
+     block size, TP size). Поэтому для `KV_PERSIST=1` **обязателен** `MODEL_DIR`.
   2. `--kv-transfer-config` — коннектор LMCache (тот же JSON, что и в собственном
      лаунчере kv-persistence).
   3. `--enable-prompt-tokens-details` — без него `usage.prompt_tokens_details` не
      сообщается, `cached_tokens` (единственный машиночитаемый счётчик
      переиспользования) недоступен, и приёмочный прогон kv-persistence
      (`scripts/test-recovery.sh`) никогда не даст PASS.
-  4. Фиксируется `--block-size` (по умолчанию 16) — гейту идентичности
-     kv-persistence (`verify-engine-identity.sh`) нужен проверяемый аргумент движка.
-
+  4. Фиксируется `--block-size` (по умолчанию 16, переопределяется
+     `KV_PERSIST_BLOCK_SIZE`) — гейту идентичности kv-persistence
+     (`verify-engine-identity.sh`) нужен проверяемый аргумент движка.
 Ручки задокументированы в `tp4.env.example` / `.ru` / `.zh` (одинаковые имена,
 значения и порядок на трёх языках): `KV_PERSIST`, `KV_PERSIST_HOST`,
-`KV_PERSIST_PORT`, `KV_PERSIST_NAMESPACE`, `BLOCK_SIZE`.
+`KV_PERSIST_PORT`, `KV_PERSIST_NAMESPACE`, `KV_PERSIST_BLOCK_SIZE`.
+⚠️ `KV_PERSIST_NAMESPACE` (override) — если вы задаёте его вручную, ответственность
+за изоляцию лежит на вас: лаунчер не проверит соответствие namespace фактической
+конфигурации движка. Используйте override только если понимаете поля идентичности.
 
 ## Включение — полный сценарий
 
@@ -111,12 +116,11 @@ bash ~/kv-persistence/scripts/verify-engine-identity.sh <имя-контейне
 | `--model` | `/models/<namespace>` | `/models/<namespace>` | `/model` или `MODEL_ID` |
 | `--kv-transfer-config` | да (LMCacheMPConnector) | да (тот же JSON) | нет |
 | `--enable-prompt-tokens-details` | да | да | нет |
-| `--block-size` | 16 (зафиксирован) | 16 (зафиксирован) | не передаётся (дефолт движка 16) |
-| `MAX_NUM_SEQS` | 2 | 2 | 1 или 2 (env) |
-| `KV_CACHE_DTYPE` | `bfloat16` | `bfloat16` | `auto`/`bfloat16` (env) |
+| `--block-size` | 16 (зафиксирован) | 16 (зафиксирован, через `KV_PERSIST_BLOCK_SIZE`) | не передаётся (дефолт движка) |
+| `MAX_NUM_SEQS` | 2 | 2 | 2 (env; проверено пользователем: скорость не падает, дефолт удобнее) |
+| `KV_CACHE_DTYPE` | `auto` (резолвится в dtype модели) | `auto` (резолвится в dtype модели) | `auto` (env) |
 | `MAX_MODEL_LEN` | 1048576 | 1048576 | 1048576 (env) |
 | гейт идентичности | автоматически (отказ при несовпадении) | ручное напоминание | нет |
-
 Специализированный лаунчер дополнительно запускает гейт идентичности автоматически
 и ОТКАЗЫВАЕТСЯ подключать кэш при несовпадении; ветка рецепта напоминает запустить
 его вручную. **Разница значения в любом поле идентичности (включая строку dtype) —
@@ -150,6 +154,22 @@ vLLM — уберите `KV_PERSIST=1` и используйте обычный 
 Все три принимают одни и те же ручки KV-PERSIST (специализированный лаунчер
 читает их из собственного конфига kv-persistence). Используйте тот, который
 запускаете сегодня.
+
+## Как тестируется блок лаунчера
+
+Контрактные тесты (текстовые проверки) плюс ПОВЕДЕНЧЕСКИЕ тесты в
+`sikkatu/recipes/tests/test_kv_persist_behaviour.py`: оба лаунчера реально
+ВЫПОЛНЯЮТСЯ со стабами `docker`/`nvidia-smi`/`curl`/`python3`, а стаб `python3`
+записывает полученные от блока `KVP_*` переопределения. Покрыто: namespace
+следует реальным аргументам движка (`fp8` и `bfloat16` дают разные namespace),
+`auto` резолвится в эффективный dtype модели, ошибка CLI прерывает запуск с
+реальной причиной (без тихого fallback), override `KV_PERSIST_NAMESPACE`
+соблюдается, обычный запуск (`KV_PERSIST=0`) ничего не выводит,
+`KV_PERSIST_BLOCK_SIZE` доходит и до CLI, и до `--block-size`, а префикс
+model_name стабилен между лаунчерами (`mimo-pro/<hash>` на обоих путях). В
+kv-persistence дополнительно есть `tests/unit/test_launcher_namespace_coherence.py`,
+который исполняет реальную строку дефолтного выражения `run-vllm-with-persist.sh`
+— регрессия к `basename $MODEL_DIR` валит тест.
 
 ## Чего в рецепте НЕТ
 

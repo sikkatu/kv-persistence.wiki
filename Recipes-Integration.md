@@ -30,12 +30,18 @@ fi
      EVERY deployment share one namespace: different revisions, KV dtypes or
      geometries could read each other's KV blocks. With the namespace path,
      each identity gets its own namespace and an incompatible deployment gets a
-     SAFE cache miss — never a wrong read. The namespace is derived from
-     `python3 -m kvpersist.cli model-name` (the verified identity hash) when a
-     kv-persistence checkout is found (`KVP_REPO_ROOT` or `~/kv-persistence`),
-     else from a deterministic hash of the KV-compatibility fields (config.json,
-     weight indexes + shard sizes, kv dtype, max-model-len, block size).
-     `MODEL_DIR` is therefore **required** for `KV_PERSIST=1`.
+     SAFE cache miss — **provided the namespace is derived from the engine's
+     ACTUAL arguments** (review fix: real `KV_CACHE_DTYPE`, `MAX_MODEL_LEN`,
+     block size and TP size are passed to the CLI as `KVP_*` overrides, and
+     `auto` is resolved to the model's effective dtype first). The namespace is
+     derived from `python3 -m kvpersist.cli model-name` (the verified identity
+     hash) when a kv-persistence checkout is found (`KVP_REPO_ROOT` or
+     `~/kv-persistence`), else from a deterministic hash of the
+     KV-compatibility fields (config.json, weight indexes + shard sizes,
+     tokenizer files, chat template, kv dtype, max-model-len, block size,
+     TP size). `MODEL_DIR` is therefore **required** for `KV_PERSIST=1`.
+     If you set `KV_PERSIST_NAMESPACE` manually, YOU own the isolation
+     guarantee.
   2. `--kv-transfer-config` — the LMCache connector (same JSON as
      kv-persistence's own launcher).
   3. `--enable-prompt-tokens-details` — without it `usage.prompt_tokens_details`
@@ -111,18 +117,22 @@ compatibility:
 | `--model` | `/models/<namespace>` | `/models/<namespace>` | `/model` or `MODEL_ID` |
 | `--kv-transfer-config` | yes (LMCacheMPConnector) | yes (same JSON) | no |
 | `--enable-prompt-tokens-details` | yes | yes | no |
-| `--block-size` | 16 (pinned) | 16 (pinned) | not passed (engine default 16) |
-| `MAX_NUM_SEQS` | 2 | 2 | 1 or 2 (env) |
-| `KV_CACHE_DTYPE` | `bfloat16` | `bfloat16` | `auto`/`bfloat16` (env) |
+| `--block-size` | 16 (pinned) | 16 (pinned via `KV_PERSIST_BLOCK_SIZE`) | not passed (engine default) |
+| `MAX_NUM_SEQS` | 2 | 2 | 2 (env; user-verified: no speed loss, more convenient default) |
+| `KV_CACHE_DTYPE` | `auto` (resolves to model dtype) | `auto` (resolves to model dtype) | `auto` (env) |
 | `MAX_MODEL_LEN` | 1048576 | 1048576 | 1048576 (env) |
 | identity gate | automatic (refuses on mismatch) | manual reminder | none |
-
 The specialized launcher additionally runs the identity gate automatically and
 REFUSES to attach the cache on mismatch; the recipe branch reminds you to run it
 manually. **A value difference in any identity field (dtype string included) is
 a SAFE cache miss** — the namespace hash changes, so the two paths simply stop
 sharing cached blocks. They never read wrong KV; they just stop reusing. If you
 want reuse between both paths, keep the values identical.
+
+**Note on `KV_PERSIST_NAMESPACE` override**: if you set `KV_PERSIST_NAMESPACE`
+explicitly (skipping the derived namespace), YOU own the isolation guarantee —
+the launcher cannot verify that the namespace matches the engine's actual
+configuration. Use the override only when you understand the identity fields.
 
 ## Disable / rollback
 
@@ -147,6 +157,23 @@ relaunch) — never leave vLLM retrying a dead connector in production.
 
 All three accept the same KV-PERSIST knobs (the specialized launcher reads them
 from kv-persistence's own config instead). Use whichever you run today.
+
+## How the launcher block is tested
+
+Contract tests (string checks) plus BEHAVIOURAL tests in
+`sikkatu/recipes/tests/test_kv_persist_behaviour.py`: both launchers are
+actually EXECUTED against stub `docker`/`nvidia-smi`/`curl`/`python3` binaries,
+and the stub `python3` records the `KVP_*` overrides it received from the
+block. Covered: the namespace follows the engine's real arguments (`fp8` vs
+`bfloat16` yield different namespaces), `auto` resolves to the model's
+effective dtype, a CLI failure aborts the launch with the real error (no
+silent fallback), `KV_PERSIST_NAMESPACE` override is honoured, the plain
+(`KV_PERSIST=0`) run derives nothing, `KV_PERSIST_BLOCK_SIZE` reaches both the
+CLI and `--block-size`, and the model-name prefix is stable across launchers
+(`mimo-pro/<hash>` on both paths). kv-persistence additionally has
+`tests/unit/test_launcher_namespace_coherence.py`, which executes the real
+default-expression line of `run-vllm-with-persist.sh` — a regression to
+`basename $MODEL_DIR` fails the test.
 
 ## What is NOT in the recipe
 

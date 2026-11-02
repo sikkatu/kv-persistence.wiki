@@ -16,10 +16,9 @@ if [ "$KV_PERSIST" = "1" ]; then
   MODEL_ARGS=(--model "/models/$KV_PERSIST_NAMESPACE")
   MODEL_ARGS+=(--kv-transfer-config "$KV_TRANSFER_CONFIG")
   MODEL_ARGS+=(--enable-prompt-tokens-details)
-  MODEL_ARGS+=(--block-size "${BLOCK_SIZE:-16}")
+  MODEL_ARGS+=(--block-size "$KV_PERSIST_BLOCK_SIZE")
 fi
 ```
-
 * **默认关闭** —— `KV_PERSIST` 未设置或为 `0` 时，配方行为与之前完全一致：无连接器、
   无命名空间重挂载、无新参数。普通运行不需要 `MODEL_DIR`，也不需要安装 kv-persistence。
 * **开启**（`KV_PERSIST=1`）时该块做**四**件事（评审修正，第 19 轮）：
@@ -27,20 +26,24 @@ fi
      LMCache 以 `model_config.model`（`--model` 的值）为每个 L2 对象做键，因此固定的
      `/model` 路径会让**所有**部署共享一个命名空间：不同版本、KV dtype 或几何配置
      可能读到彼此的 KV 块。使用命名空间路径后，每个身份拥有独立命名空间，不兼容的部署
-     得到**安全的缓存未命中** —— 绝不会错误命中。命名空间优先取自
+     得到**安全的缓存未命中** —— 前提是命名空间从引擎的实际参数派生（评审修正：
+     实际的 KV_CACHE_DTYPE、MAX_MODEL_LEN、block size、TP size 作为 KVP_* 覆盖传递给
+     CLI，`auto` 先解析为模型的实际 dtype）。命名空间优先取自
      `python3 -m kvpersist.cli model-name`（已验证的身份哈希，需找到 kv-persistence
      克隆 `KVP_REPO_ROOT` 或 `~/kv-persistence`），否则由 KV 兼容性字段的确定性哈希
-     生成（config.json、权重索引 + shard 大小、kv dtype、max-model-len、block size）。
+     生成（config.json、权重索引 + shard 大小、tokenizer 文件、chat template、kv dtype、
+     max-model-len、block size、TP size）。
      因此 `KV_PERSIST=1` **必须设置** `MODEL_DIR`。
   2. `--kv-transfer-config` —— LMCache 连接器（与 kv-persistence 自身启动器相同的 JSON）。
   3. `--enable-prompt-tokens-details` —— 没有它就不会上报 `usage.prompt_tokens_details`，
      `cached_tokens`（唯一机器可读的复用计数器）不可用，且 kv-persistence 的验收测试
      （`scripts/test-recovery.sh`）永远无法 PASS。
-  4. 固定 `--block-size`（默认 16）—— kv-persistence 的身份门禁（`verify-engine-identity.sh`）
-     需要一个可验证的引擎参数。
-
+  4. 固定 `--block-size`（默认 16，通过 `KV_PERSIST_BLOCK_SIZE` 覆盖）——
+     kv-persistence 的身份门禁（`verify-engine-identity.sh`）需要一个可验证的引擎参数。
 参数记录在 `tp4.env.example` / `.ru` / `.zh`（三种语言的名称、值和顺序一致）：
-`KV_PERSIST`、`KV_PERSIST_HOST`、`KV_PERSIST_PORT`、`KV_PERSIST_NAMESPACE`、`BLOCK_SIZE`。
+`KV_PERSIST`、`KV_PERSIST_HOST`、`KV_PERSIST_PORT`、`KV_PERSIST_NAMESPACE`、`KV_PERSIST_BLOCK_SIZE`。
+⚠️ `KV_PERSIST_NAMESPACE`（覆盖）—— 若手动设置，隔离保证由你自行负责：
+启动器无法验证 namespace 是否与引擎的实际配置一致。仅在理解身份字段时使用覆盖。
 
 ## 启用 —— 完整流程
 
@@ -97,12 +100,11 @@ bash ~/kv-persistence/scripts/verify-engine-identity.sh <容器名>
 | `--model` | `/models/<命名空间>` | `/models/<命名空间>` | `/model` 或 `MODEL_ID` |
 | `--kv-transfer-config` | 是（LMCacheMPConnector） | 是（相同 JSON） | 无 |
 | `--enable-prompt-tokens-details` | 是 | 是 | 无 |
-| `--block-size` | 16（固定） | 16（固定） | 不传（引擎默认 16） |
-| `MAX_NUM_SEQS` | 2 | 2 | 1 或 2（env） |
-| `KV_CACHE_DTYPE` | `bfloat16` | `bfloat16` | `auto`/`bfloat16`（env） |
+| `--block-size` | 16（固定） | 16（固定，经 `KV_PERSIST_BLOCK_SIZE`） | 不传（引擎默认） |
+| `MAX_NUM_SEQS` | 2 | 2 | 2（env；用户实测：速度不受影响，默认值更方便） |
+| `KV_CACHE_DTYPE` | `auto`（解析为模型 dtype） | `auto`（解析为模型 dtype） | `auto`（env） |
 | `MAX_MODEL_LEN` | 1048576 | 1048576 | 1048576（env） |
 | 身份门禁 | 自动（不匹配则拒绝） | 手动提醒 | 无 |
-
 专用启动器还会自动运行身份门禁并在不匹配时**拒绝**挂载缓存；配方分支只提醒你手动
 运行。**任何身份字段（含 dtype 字符串）的值差异都是安全的缓存未命中** —— 命名空间
 哈希改变，两条路径只是停止共享缓存块。它们绝不会读取错误的 KV；只是不再复用。若想
@@ -129,6 +131,20 @@ vLLM 启动时服务未运行 —— 移除 `KV_PERSIST=1` 并使用普通配方
 
 三者接受相同的 KV-PERSIST 参数（专用启动器从 kv-persistence 自身的配置读取）。
 使用你今天运行的那个。
+
+## 启动器块如何被测试
+
+契约测试（文本检查）加上 `sikkatu/recipes/tests/test_kv_persist_behaviour.py`
+中的**行为测试**：两个启动器用桩 `docker`/`nvidia-smi`/`curl`/`python3` 实际
+**执行**，桩 `python3` 记录块传给它的 `KVP_*` 覆盖。覆盖范围：命名空间跟随引擎的
+实际参数（`fp8` 与 `bfloat16` 产生不同命名空间）、`auto` 解析为模型的有效 dtype、
+CLI 失败以真实错误中止启动（无静默 fallback）、`KV_PERSIST_NAMESPACE` 覆盖被
+遵守、普通运行（`KV_PERSIST=0`）不派生任何命名空间、`KV_PERSIST_BLOCK_SIZE` 同时
+到达 CLI 与 `--block-size`、model_name 前缀在两个启动器间稳定（两条路径都是
+`mimo-pro/<hash>`）。kv-persistence 另有
+`tests/unit/test_launcher_namespace_coherence.py`，执行
+`run-vllm-with-persist.sh` 的真实默认值表达式 —— 回退到 `basename $MODEL_DIR`
+会让测试失败。
 
 ## 配方中没有的东西
 
