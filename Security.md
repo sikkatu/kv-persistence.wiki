@@ -12,7 +12,7 @@ content is effortful but not impossible.
 
 | Control | Implementation |
 |---|---|
-| Filesystem permissions | `KVP_CACHE_ROOT` created `chmod 700`; no script ever loosens it |
+| Filesystem permissions | `KVP_CACHE_ROOT` created `chmod 700`; no script ever loosens it. The systemd wrapper (`systemd/kvp-lmcache-server`) **enforces 0700 at startup and refuses to run without it** — `StateDirectory=` alone would create the directory `0755`, and a world-readable cache root is a breach of this threat model (KV data is chat text in disguise). |
 | Management endpoint | lmcache HTTP frontend binds `127.0.0.1` only; do not proxy without authentication |
 | Cache request port | ZMQ on `127.0.0.1:5555` (loopback) |
 | Credentials | never in the repository or cache config; the vLLM API key lives in the recipe's own `live/api_key` (chmod 600, gitignored) |

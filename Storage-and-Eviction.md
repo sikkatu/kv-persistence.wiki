@@ -41,6 +41,13 @@ files are never accounted here and are never touched by any kv-persistence scrip
   L2 bound): stores above it are rejected. The repo's own `BudgetLedger` computes
   the same numbers for reporting and planning but is NOT wired into the production
   write path — do not rely on it to block writes.
+* **Restart accounting (NEEDS TESTING, review fix)**: after a cache-service
+  restart the in-memory index is rebuilt LAZILY as files are touched — the disk
+  is not scanned at startup, so `used_bytes` starts from zero while the real
+  files are still there. Do NOT assume pre-restart files count against
+  `max_capacity_gb` until a hardware run confirms the pinned build feeds restored
+  sizes back into `get_usage()`. Required test: fill cache → restart cache service
+  → keep writing → verify `used_bytes` grows and stays bounded.
 * Crash leftovers: after a hard kill (SIGKILL, OOM, power loss) the adapter can
   leave `<final>.bin.tmp.<uuid>` files it never got to rename. They are NOT part
   of the cache index (never returned as KV) but they DO consume disk, so

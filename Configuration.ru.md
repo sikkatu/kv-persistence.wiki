@@ -34,7 +34,7 @@
 | `KVP_MODEL_REVISION` | полный 40-hex SHA | коммит используемых весов |
 | `KVP_TOKENIZER_NAME` | имя/путь | обычно тот же репозиторий |
 | `KVP_TOKENIZER_REVISION` | полный 40-hex SHA | как веса, если не разведено намеренно |
-| `KVP_KV_CACHE_DTYPE` | разрешённый dtype | KV-тип ДВИЖКА: `fp16` / `bf16` / `fp8`; `auto` отклоняется. Это формат KV, который вычисляет vLLM — НЕ кодек хранения L2 (см. `LMCACHE_L2_SERDE` ниже). `fp8` здесь — легитимный тип движка и никак не связан с lossy-сжатием L2. |
+| `KVP_KV_CACHE_DTYPE` | разрешённый dtype | KV-тип ДВИЖКА, записывается как в vLLM `CacheDType`: `float16` / `bfloat16` / `fp8*`; `auto` отклоняется. Синонимы `fp16`/`bf16` закреплённая сборка (vllm 8e2beaa3) НЕ принимает — движок с ними не стартует (preflight предупреждает). Это формат KV, который вычисляет vLLM — НЕ кодек хранения L2 (см. `LMCACHE_L2_SERDE` ниже). `fp8` здесь — легитимный тип движка и никак не связан с lossy-сжатием L2. |
 | `KVP_BLOCK_SIZE` | int | размер KV-блока в токенах (из лога движка) |
 | `KVP_NUM_KV_HEADS` | int | из конфига модели |
 | `KVP_HEAD_DIM` | int | из конфига модели |
@@ -64,6 +64,7 @@ namespace кэша и `model_name`. Пустое значение легальн
 | `LMCACHE_EVICTION_TRIGGER_WATERMARK` | `0.9` | мягкий порог L2 |
 | `LMCACHE_EVICTION_RATIO` | `0.1` | возврат за цикл |
 | `LMCACHE_L2_SERDE` | `none` | Кодек L2, **только lossless**: `none` = байт-точный сырой KV; `zstd` / `lz4` = lossless-сжатие (оценка 1.1–1.4x). Lossy-кодеки (fp8 / turboquant / lbq) отвергаются при старте. Кодек входит в namespace идентичности кэша. |
+| `LMCACHE_LOG_LEVEL` | `DEBUG` | Уровень логирования сервиса кэша. `DEBUG` необходим для аппаратной приёмки (`scripts/test-recovery.sh`): строки-доказательства L2 store/load (`L2 store completed: adapter N, N succeeded`, `L2 prefetch load completed: request N, N loaded`, `Prefetch request completed (L1+L2)`) в закреплённой сборке LMCache 0.5.3 пишутся на уровне DEBUG — без него регэкспы приёмки ничего не найдут, и прогон станет INCONCLUSIVE. Для меньшего лога без приёмки используйте `INFO`. |
 | `KVP_L2_COMPRESS_LEVEL` | `3` | уровень zstd (1–19, lz4 игнорирует) |
 | `USE_LOSSLESS_SERDE` | *(не задано)* | операторский переключатель: `1`/`zstd` = zstd, `lz4` = lz4, `0`/пусто = оставить `LMCACHE_L2_SERDE`. Применяется только когда `LMCACHE_L2_SERDE` не экспортирован (env выигрывает). |
 | `KVP_OTLP_ENDPOINT` | *(не задано)* | OTLP gRPC endpoint для метрик кэша (например `http://localhost:4320`). Телеметрия по умолчанию выключена. |

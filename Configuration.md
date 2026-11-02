@@ -34,7 +34,7 @@ incompatible (a cache miss — never wrong data). Empty value = error.
 | `KVP_MODEL_REVISION` | full 40-hex SHA | the pinned weights commit |
 | `KVP_TOKENIZER_NAME` | name/path | usually same repo |
 | `KVP_TOKENIZER_REVISION` | full 40-hex SHA | same as weights unless deliberately diverged |
-| `KVP_KV_CACHE_DTYPE` | resolved dtype | the ENGINE's KV cache dtype: `fp16` / `bf16` / `fp8`; `auto` is rejected. This is the KV format vLLM computes — it is NOT the L2 storage codec (see `LMCACHE_L2_SERDE` below). `fp8` here is a legitimate engine dtype and is NOT related to lossy L2 compression. |
+| `KVP_KV_CACHE_DTYPE` | resolved dtype | the ENGINE's KV cache dtype, spelled as in vLLM's `CacheDType`: `float16` / `bfloat16` / `fp8*`; `auto` is rejected. The aliases `fp16`/`bf16` are NOT accepted by the pinned build (vllm 8e2beaa3) and the engine refuses to start with them (preflight warns). This is the KV format vLLM computes — it is NOT the L2 storage codec (see `LMCACHE_L2_SERDE` below). `fp8` here is a legitimate engine dtype and is NOT related to lossy L2 compression. |
 | `KVP_BLOCK_SIZE` | int | KV block size in tokens (from engine log) |
 | `KVP_NUM_KV_HEADS` | int | from model config |
 | `KVP_HEAD_DIM` | int | from model config |
@@ -64,6 +64,7 @@ applicable"); setting one splits the namespace (safe cache miss).
 | `LMCACHE_EVICTION_TRIGGER_WATERMARK` | `0.9` | L2 soft threshold |
 | `LMCACHE_EVICTION_RATIO` | `0.1` | reclaim per cycle |
 | `LMCACHE_L2_SERDE` | `none` | L2 codec, **lossless only**: `none` = byte-exact raw KV; `zstd` / `lz4` = lossless compression (1.1–1.4x estimate). Lossy codecs (fp8 / turboquant / lbq) are refused at startup. The codec is part of the cache-identity namespace. |
+| `LMCACHE_LOG_LEVEL` | `DEBUG` | cache-service log verbosity. `DEBUG` is required for hardware acceptance (`scripts/test-recovery.sh`): the L2 store/load evidence lines (`L2 store completed: adapter N, N succeeded`, `L2 prefetch load completed: request N, N loaded`, `Prefetch request completed (L1+L2)`) are DEBUG-level in the pinned LMCache 0.5.3 — without it the acceptance regexes find nothing and the run is INCONCLUSIVE. Use `INFO` for a smaller log when no acceptance run is planned. |
 | `KVP_L2_COMPRESS_LEVEL` | `3` | zstd level (1–19, lz4 ignores it) |
 | `USE_LOSSLESS_SERDE` | *(unset)* | operator switch: `1`/`zstd` = zstd, `lz4` = lz4, `0`/empty = keep `LMCACHE_L2_SERDE`. Only applied when `LMCACHE_L2_SERDE` is not exported (env wins). |
 | `KVP_OTLP_ENDPOINT` | *(unset)* | OTLP gRPC endpoint the cache pushes metrics to (e.g. `http://localhost:4320`). Telemetry is off by default. |

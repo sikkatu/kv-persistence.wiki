@@ -138,7 +138,7 @@ KV-блоки этого деплоя:
 | ревизию модели (HF SHA) | меняется | НЕТ |
 | токенизатор (tokenizer.json / tokenizer_config.json) | меняется | НЕТ |
 | chat_template / chat_template.jinja | digest меняется | НЕТ |
-| `--kv-cache-dtype` (bf16 -> fp16 и т.п.) | меняется | НЕТ |
+| `--kv-cache-dtype` (bfloat16 -> float16 и т.п.) | меняется | НЕТ |
 | `--max-model-len` | меняется | НЕТ |
 | `--tensor-parallel-size` | меняется | НЕТ |
 | конфигурацию KV-геометрии в config.json | меняется | НЕТ |

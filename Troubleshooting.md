@@ -144,7 +144,7 @@ previously cached KV for that deployment:
 | model revision (HF SHA) | rotates | NO |
 | tokenizer (tokenizer.json / tokenizer_config.json) | rotates | NO |
 | chat_template / chat_template.jinja content | digest rotates | NO |
-| `--kv-cache-dtype` (bf16 -> fp16 etc) | rotates | NO |
+| `--kv-cache-dtype` (bfloat16 -> float16 etc) | rotates | NO |
 | `--max-model-len` | rotates | NO |
 | `--tensor-parallel-size` | rotates | NO |
 | KV block size / head config in model config.json | rotates | NO |

@@ -128,7 +128,7 @@ python3 "$REPO/implementation/prompt_probe.py" --tokenizer "$MODEL_DIR" \
 | 模型版本（HF SHA） | 改变 | 否 |
 | 分词器（tokenizer.json / tokenizer_config.json） | 改变 | 否 |
 | chat_template / chat_template.jinja 内容 | digest 改变 | 否 |
-| `--kv-cache-dtype`（如 bf16 -> fp16） | 改变 | 否 |
+| `--kv-cache-dtype`（如 bfloat16 -> float16） | 改变 | 否 |
 | `--max-model-len` | 改变 | 否 |
 | `--tensor-parallel-size` | 改变 | 否 |
 | config.json 中 KV 几何配置 | 改变 | 否 |
