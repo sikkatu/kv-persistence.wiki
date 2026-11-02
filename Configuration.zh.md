@@ -43,6 +43,13 @@
 | `KVP_CONNECTOR_VERSION` | 固定串 | 如 `vllm-<commit>@lmcache-mp` |
 | `KVP_MAX_MODEL_LEN` | 整数 | 1048576 |
 | `KVP_CHAT_TEMPLATE_DIGEST` | 64 位十六进制 | 由预检从模型目录计算 |
+| `KVP_LORA_ADAPTERS` | *（可选）* | 逗号分隔的 `<adapter-id>@<revision>` —— 服务时实际挂载的 LoRA。空 = 无 LoRA。**设定后改变命名空间** —— 使用不同 LoRA 的部署不得共享缓存 KV。 |
+| `KVP_MULTIMODAL_COMPONENTS` | *（可选）* | 逗号分隔的 `<component-id>@<revision>` —— 实际提供的多模态组件（视觉/音频编码器）。空 = 无。**设定后改变命名空间。** |
+| `KVP_ROPE_CONFIG_DIGEST` | *（可选，64 位十六进制）* | 实际生效的 RoPE 配置（scaling/theta/sections）的 sha256。空 = 未改/默认。**设定后改变命名空间** —— RoPE 变更会改变 token 位置，旧 KV 不得复用。 |
+| `KVP_SPECULATIVE_CONFIG` | *（可选）* | 实际启用的 speculative/MTP/draft 设置的稳定标签（例如 `mtp-draft@rev, num_speculative_tokens=2`）。空 = 未启用。**设定后改变命名空间。** |
+
+这四个扩展字段均由 `kvpersist.identity` 读取并纳入缓存命名空间与 `model_name`。
+留空合法（“不适用”）；设定其中任意一个即拆分命名空间（安全的缓存未命中）。
 
 ## `configs/generic/lmcache-server.env` —— lmcache 服务
 

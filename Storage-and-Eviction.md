@@ -48,10 +48,15 @@ files are never accounted here and are never touched by any kv-persistence scrip
   with `purge --tmp --yes` (keeps every real cache file) or `purge --all --yes`.
   In-flight writes are protected by an **active-write registry**
   (`kvpersist.tmp_guard`): every store registers a marker before its tmp file
-  exists and clears it after the atomic rename, so a registered write is never
-  deleted — however long it runs. A 15-minute mtime window additionally skips
-  recent tmp files from writers that do not use the registry; crash-leftover
-  markers are ignored and swept after an hour.
+  exists and clears it after the atomic rename. A marker is LIVE while its
+  writer process is alive (judged by `(pid, process start-time)`, so PID reuse
+  cannot fake it) — a registered write is never deleted, however long it runs
+  (an hour-plus write stays protected; liveness, not age, is the criterion).
+  When liveness cannot be determined (no /proc, unreadable marker) the marker
+  is kept: safer to retain one tmp file too long than to delete a live store.
+  Markers whose writer provably exited are swept after an hour. As a fallback
+  for writers without the registry, a 15-minute mtime window additionally
+  skips recent tmp files.
 
 Report at any time:
 

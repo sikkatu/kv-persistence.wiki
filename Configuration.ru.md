@@ -43,6 +43,14 @@
 | `KVP_CONNECTOR_VERSION` | строка-пин | например `vllm-<commit>@lmcache-mp` |
 | `KVP_MAX_MODEL_LEN` | int | 1048576 |
 | `KVP_CHAT_TEMPLATE_DIGEST` | 64 hex | считает preflight из каталога модели |
+| `KVP_LORA_ADAPTERS` | *(опционально)* | через запятую `<adapter-id>@<revision>` — реально подключённые LoRA при подаче. Пусто = без LoRA. **Заданное значение меняет namespace** — деплои с разными LoRA не должны делить кэшированный KV. |
+| `KVP_MULTIMODAL_COMPONENTS` | *(опционально)* | через запятую `<component-id>@<revision>` — реально подаваемые компоненты (vision/audio-энкодеры). Пусто = нет. **Заданное значение меняет namespace.** |
+| `KVP_ROPE_CONFIG_DIGEST` | *(опционально, 64 hex)* | sha256 реально действующей конфигурации RoPE (scaling/theta/sections). Пусто = без изменений/по умолчанию. **Заданное значение меняет namespace** — смена RoPE меняет позиции токенов, старый KV переиспользовать нельзя. |
+| `KVP_SPECULATIVE_CONFIG` | *(опционально)* | стабильная метка активных speculative/MTP/draft настроек (напр. `mtp-draft@rev, num_speculative_tokens=2`). Пусто = выключено. **Заданное значение меняет namespace.** |
+
+Все четыре расширенных поля читаются `kvpersist.identity` и включаются в
+namespace кэша и `model_name`. Пустое значение легально («не применимо»);
+задание любого из них разделяет namespace (безопасный промах).
 
 ## `configs/generic/lmcache-server.env` — сервер lmcache
 

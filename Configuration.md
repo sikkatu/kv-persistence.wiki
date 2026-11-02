@@ -43,6 +43,14 @@ incompatible (a cache miss — never wrong data). Empty value = error.
 | `KVP_CONNECTOR_VERSION` | pin string | e.g. `vllm-<commit>@lmcache-mp` |
 | `KVP_MAX_MODEL_LEN` | int | 1048576 |
 | `KVP_CHAT_TEMPLATE_DIGEST` | 64 hex | computed by preflight from the model dir |
+| `KVP_LORA_ADAPTERS` | *(optional)* | comma-separated `<adapter-id>@<revision>` actually attached at serve time. Empty = no LoRA. **Changes the namespace when set** — two deployments with different LoRA must not share cached KV. |
+| `KVP_MULTIMODAL_COMPONENTS` | *(optional)* | comma-separated `<component-id>@<revision>` actually served (vision/audio encoders). Empty = none. **Changes the namespace when set.** |
+| `KVP_ROPE_CONFIG_DIGEST` | *(optional, 64 hex)* | sha256 of the RoPE config in effect (scaling/theta/sections). Empty = unchanged/default. **Changes the namespace when set** — a RoPE change alters token positions, so old KV must not be reused. |
+| `KVP_SPECULATIVE_CONFIG` | *(optional)* | stable label for active speculative/MTP/draft settings (e.g. `mtp-draft@rev, num_speculative_tokens=2`). Empty = disabled. **Changes the namespace when set.** |
+
+All four advanced fields are read by `kvpersist.identity` and folded into the
+cache namespace and `model_name`. Leaving them empty is legal ("not
+applicable"); setting one splits the namespace (safe cache miss).
 
 ## `configs/generic/lmcache-server.env` — lmcache server
 
