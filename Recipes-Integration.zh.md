@@ -1,76 +1,139 @@
 > [English](Recipes-Integration) | [Русский](Recipes-Integration.ru) | **中文**
-
 # 配方集成
 
-`sikkatu/recipes` 的生产启动脚本带有一个**可选**开关，可以在不改动配方
-其他任何内容的情况下接入持久缓存。
+`sikkatu/recipes` 的生产启动器带有一个**可选**开关，可在不改变配方普通行为的前提下
+接入持久化缓存。
 
 ## 工作原理
 
-启动脚本（`recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit` 下的
-`scripts/run-tp4-uva.sh`、`scripts/run-tp4-hotsplit.sh`）包含一个小代码块：
+启动器（`recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit` 中的 `scripts/run-tp4-uva.sh`、
+`scripts/run-tp4-hotsplit.sh`）包含一个 KV-PERSIST 块：
 
 ```bash
 KV_PERSIST="${KV_PERSIST:-0}"
 if [ "$KV_PERSIST" = "1" ]; then
-  ... 构造 --kv-transfer-config ...
+  ... 派生缓存身份命名空间 ...
+  MODEL_ARGS=(--model "/models/$KV_PERSIST_NAMESPACE")
   MODEL_ARGS+=(--kv-transfer-config "$KV_TRANSFER_CONFIG")
+  MODEL_ARGS+=(--enable-prompt-tokens-details)
+  MODEL_ARGS+=(--block-size "${BLOCK_SIZE:-16}")
 fi
 ```
 
-* **默认关闭** —— 未设置 `KV_PERSIST` 或其为 `0` 时，配方行为与之前
-  逐字节一致：无连接器、无新参数。
-* **开启**（`KV_PERSIST=1`）—— 启动脚本仅追加 `--kv-transfer-config`，将 vLLM
-  指向缓存服务（通过 `kv_connector_module_path` 使用 `LMCacheMPConnector`），
-  其余所有参数与普通启动相同。
-* 嵌入 JSON 配置前会校验 `KV_PERSIST_HOST` / `KV_PERSIST_PORT`
-  （默认 `127.0.0.1:5555`）。
+* **默认关闭** —— `KV_PERSIST` 未设置或为 `0` 时，配方行为与之前完全一致：无连接器、
+  无命名空间重挂载、无新参数。普通运行不需要 `MODEL_DIR`，也不需要安装 kv-persistence。
+* **开启**（`KV_PERSIST=1`）时该块做**四**件事（评审修正，第 19 轮）：
+  1. **缓存身份命名空间** —— `MODEL_DIR` 挂载到 `/models/<命名空间>`（而非 `/model`）。
+     LMCache 以 `model_config.model`（`--model` 的值）为每个 L2 对象做键，因此固定的
+     `/model` 路径会让**所有**部署共享一个命名空间：不同版本、KV dtype 或几何配置
+     可能读到彼此的 KV 块。使用命名空间路径后，每个身份拥有独立命名空间，不兼容的部署
+     得到**安全的缓存未命中** —— 绝不会错误命中。命名空间优先取自
+     `python3 -m kvpersist.cli model-name`（已验证的身份哈希，需找到 kv-persistence
+     克隆 `KVP_REPO_ROOT` 或 `~/kv-persistence`），否则由 KV 兼容性字段的确定性哈希
+     生成（config.json、权重索引 + shard 大小、kv dtype、max-model-len、block size）。
+     因此 `KV_PERSIST=1` **必须设置** `MODEL_DIR`。
+  2. `--kv-transfer-config` —— LMCache 连接器（与 kv-persistence 自身启动器相同的 JSON）。
+  3. `--enable-prompt-tokens-details` —— 没有它就不会上报 `usage.prompt_tokens_details`，
+     `cached_tokens`（唯一机器可读的复用计数器）不可用，且 kv-persistence 的验收测试
+     （`scripts/test-recovery.sh`）永远无法 PASS。
+  4. 固定 `--block-size`（默认 16）—— kv-persistence 的身份门禁（`verify-engine-identity.sh`）
+     需要一个可验证的引擎参数。
 
-旋钮已记录在 `tp4.env.example` / `.ru` / `.zh` 中（三种语言的变量名、
-值与顺序完全一致）。
+参数记录在 `tp4.env.example` / `.ru` / `.zh`（三种语言的名称、值和顺序一致）：
+`KV_PERSIST`、`KV_PERSIST_HOST`、`KV_PERSIST_PORT`、`KV_PERSIST_NAMESPACE`、`BLOCK_SIZE`。
 
-## 完整启用步骤
+## 启用 —— 完整流程
 
-1. 按[快速开始](Quick-Start.zh)第 1–6 步安装并启动缓存服务。
-2. 在配方的 `tp4.env` 中加入：
+1. 按 [Quick Start](Quick-Start.zh) 步骤 1–6 安装并启动缓存服务。
+2. 在配方的 `tp4.env` 中添加：
+   ```bash
+   KV_PERSIST=1
+   ```
+3. 如常启动配方：
+   ```bash
+   bash scripts/run-tp4-uva.sh
+   ```
 
+块激活时启动器会打印两行确认：
+`KV_PERSIST=1: attaching LMCache connector …` 和
+`KV_PERSIST=1: cache-identity namespace -> /models/<hash> …`。
+
+## 复用前验证引擎身份
+
+配方的块无法自动运行 kv-persistence 的 `verify-engine-identity.sh`（配方中未接入
+kv-persistence 克隆路径），因此请在信任任何缓存复用**之前**手动运行：
 
 ```bash
-KV_PERSIST=1
+bash ~/kv-persistence/scripts/verify-engine-identity.sh <容器名>
 ```
 
-3. 完全照常启动配方：
+退出码 0 = 身份已验证（在该范围内允许缓存复用）。退出码 4 = MISMATCH（**不得**复用
+缓存 —— 将 `configs/mimo-v2.6-pro/identity.env.local` 与引擎参数对齐后重跑）。
+退出码 5 = INCONCLUSIVE（先修复值来源）。门禁比较容器的启动参数和被服务模型的
+`config.json`；`KV_PERSIST=1` 时启动器固定了 `--block-size` 和命名空间挂载，因此所有
+字段均可检查。门禁只*读取*引擎配置 —— 不改变生产行为。
 
-```bash
-bash scripts/run-tp4-uva.sh
-```
+## 两端的端口变量名
 
-当代码块生效时，启动脚本会打印 `KV_PERSIST=1: attaching LMCache connector …` ——
-这一行就是缓存已接入的确认信号。
+三个不同变量名指向同一端点（评审备注）：
+
+| 侧 | 主机 | 端口 |
+|---|---|---|
+| 缓存服务（kv-persistence `configs/generic/lmcache-server.env`） | `LMCACHE_HOST` | `LMCACHE_PORT` |
+| 缓存服务（kv-persistence `configs/generic/cache.env` 文档别名） | `KVP_LMCACHE_HOST` | `KVP_LMCACHE_PORT` |
+| 配方启动器（`tp4.env`） | `KV_PERSIST_HOST` | `KV_PERSIST_PORT` |
+
+配方侧是 vLLM 用来连接的；缓存侧是服务监听的。如果在缓存侧更改端口（`LMCACHE_PORT`），
+**必须**在配方侧 `KV_PERSIST_PORT` 设置相同值 —— 否则 vLLM 找不到缓存，连接器会静默重试
+一个死端点。主机同理。默认值一致（`127.0.0.1:5555`）。
+
+## 两条路径，一个缓存 —— 相同与不同
+
+`kv-persistence/scripts/run-vllm-with-persist.sh`（专用启动器）和配方的
+`KV_PERSIST=1` 分支现在在所有决定缓存兼容性的地方保持一致：
+
+| 参数 | kv-persistence 启动器 | 配方 `KV_PERSIST=1` | 配方普通运行 |
+|---|---|---|---|
+| `--model` | `/models/<命名空间>` | `/models/<命名空间>` | `/model` 或 `MODEL_ID` |
+| `--kv-transfer-config` | 是（LMCacheMPConnector） | 是（相同 JSON） | 无 |
+| `--enable-prompt-tokens-details` | 是 | 是 | 无 |
+| `--block-size` | 16（固定） | 16（固定） | 不传（引擎默认 16） |
+| `MAX_NUM_SEQS` | 2 | 2 | 1 或 2（env） |
+| `KV_CACHE_DTYPE` | `bfloat16` | `bfloat16` | `auto`/`bfloat16`（env） |
+| `MAX_MODEL_LEN` | 1048576 | 1048576 | 1048576（env） |
+| 身份门禁 | 自动（不匹配则拒绝） | 手动提醒 | 无 |
+
+专用启动器还会自动运行身份门禁并在不匹配时**拒绝**挂载缓存；配方分支只提醒你手动
+运行。**任何身份字段（含 dtype 字符串）的值差异都是安全的缓存未命中** —— 命名空间
+哈希改变，两条路径只是停止共享缓存块。它们绝不会读取错误的 KV；只是不再复用。若想
+在两条路径间复用，请保持值完全一致。
 
 ## 禁用 / 回滚
 
-删除 `KV_PERSIST=1` 行（或设为 `0`）并重新启动。这就是全部回滚操作：
-配方按设计不被修改，禁用期间 NVMe 上的缓存数据只是被忽略。
+删除 `KV_PERSIST=1` 行（或设为 `0`）并重新启动。这就是全部回滚：配方设计上不被触碰，
+NVMe 上的缓存数据在禁用期间只是被忽略。
 
 ## 启动顺序
 
-缓存服务必须在启动脚本接入**之前**运行。顺序：先 `start-cache.sh`，
-后配方启动脚本。如果 vLLM 启动时服务不可用，请去掉 `KV_PERSIST=1` 使用
-普通配方（或启动缓存后重新拉起）——不要让 vLLM 反复连接失效的连接器
-挂在生产环境。
+缓存服务必须在启动器接入**之前**运行。顺序：先 `start-cache.sh`，后配方启动器。如果
+vLLM 启动时服务未运行 —— 移除 `KV_PERSIST=1` 并使用普通配方（或启动缓存后重新启动）
+—— 绝不要让 vLLM 在生产中重试一个死连接器。
 
-## 选择哪个启动脚本
+## 选择哪个启动器
 
-| 启动脚本 | 场景 |
+| 启动器 | 适用场景 |
 |---|---|
-| `run-tp4-uva.sh` | UVA 基线（已验证可用的配方路径） |
-| `run-tp4-hotsplit.sh` | 热/冷专家拆分（动态/静态模式） |
+| `run-tp4-uva.sh` | UVA 基线（已验证的配方路径） |
+| `run-tp4-hotsplit.sh` | 热/冷专家分离（动态/静态模式） |
+| `kv-persistence/scripts/run-vllm-with-persist.sh` | 需要自动身份门禁和完整 kv-persistence 工具链（preflight、benchmark、test-recovery）时 |
 
-两者接受相同的三个旋钮。用你今天一直在跑的那个即可。
+三者接受相同的 KV-PERSIST 参数（专用启动器从 kv-persistence 自身的配置读取）。
+使用你今天运行的那个。
 
-## 配方中*不*包含什么
+## 配方中没有的东西
 
-缓存服务本体、容量策略、身份固定和管理工具都在
-[kv-persistence](https://github.com/sikkatu/kv-persistence) 中；
-其 wiki 是配置与验证的权威来源。
+缓存服务器本身、容量策略、身份固定和管理工具位于
+[kv-persistence](https://github.com/sikkatu/kv-persistence)；其 wiki 是设置、持久化
+验证和回滚的参考。注意恢复验收（`scripts/test-recovery.sh`）仍需在 GPU 主机上实际
+运行 —— 诚实状态见 kv-persistence 的 `docs/final-report.md`。配方的契约测试验证
+启动器包含该机制；它们本身并不能证明真实的 NVMe 恢复。

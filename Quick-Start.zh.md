@@ -157,8 +157,10 @@ export MODEL_DIR="$HOME/models/<your-model-dir>"
 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
 
-启动脚本逐项复制生产配方的参数，并附加 KV 连接器。配方补丁会校验校验和，
-以只读方式挂载。
+启动脚本以生产配方的参数为基线，另加 KV 连接器、缓存身份命名空间挂载、
+`--enable-prompt-tokens-details` 和固定的 `--block-size` —— 这**不是**逐项复制
+（配方的 `KV_PERSIST=1` 分支现已在这四点上与之一致；见
+[配方集成](Recipes-Integration.zh)）。配方补丁会校验校验和，以只读方式挂载。
 
 ## 8. 验证
 

@@ -167,8 +167,12 @@ export MODEL_DIR="$HOME/models/<your-model-dir>"
 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
 
-The launcher mirrors the production recipe's arguments one-to-one and adds the
-KV connector. Recipe patches are checksum-verified and mounted read-only.
+The launcher is based on the production recipe's argument baseline and adds the
+KV connector, the cache-identity namespace mount, `--enable-prompt-tokens-details`
+and a pinned `--block-size` — it is NOT a byte-for-byte mirror (the recipe's
+`KV_PERSIST=1` branch now matches it on those four points; see
+[Recipes Integration](Recipes-Integration)). Recipe patches are checksum-verified
+and mounted read-only.
 
 ## 8. Verify
 

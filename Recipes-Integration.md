@@ -1,63 +1,128 @@
 > **English** | [Русский](Recipes-Integration.ru) | [中文](Recipes-Integration.zh)
-
 # Recipes Integration
 
 The `sikkatu/recipes` production launchers carry an **opt-in** switch that attaches
-the persistent cache without changing anything else in the recipe.
+the persistent cache without changing the recipe's plain behaviour.
 
 ## How it works
 
 The launchers (`scripts/run-tp4-uva.sh`, `scripts/run-tp4-hotsplit.sh` of
-`recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit`) contain a small block:
+`recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit`) contain a KV-PERSIST block:
 
 ```bash
 KV_PERSIST="${KV_PERSIST:-0}"
 if [ "$KV_PERSIST" = "1" ]; then
-  ... builds --kv-transfer-config ...
+  ... derives the cache-identity namespace ...
+  MODEL_ARGS=(--model "/models/$KV_PERSIST_NAMESPACE")
   MODEL_ARGS+=(--kv-transfer-config "$KV_TRANSFER_CONFIG")
+  MODEL_ARGS+=(--enable-prompt-tokens-details)
+  MODEL_ARGS+=(--block-size "${BLOCK_SIZE:-16}")
 fi
 ```
 
 * **OFF by default** — with `KV_PERSIST` unset or `0` the recipe behaves
-  byte-identically to before: no connector, no new arguments.
-* **ON** (`KV_PERSIST=1`) — the launcher appends ONLY `--kv-transfer-config`
-  pointing vLLM at the cache service (`LMCacheMPConnector` via
-  `kv_connector_module_path`). The image, patches and every other argument are
-  identical to the plain recipe run.
-* `KV_PERSIST_HOST` / `KV_PERSIST_PORT` (default `127.0.0.1:5555`) are validated
-  before being pasted into the JSON config.
+  byte-identically to before: no connector, no namespace remount, no new
+  arguments. The plain run needs no `MODEL_DIR` and no kv-persistence install.
+* **ON** (`KV_PERSIST=1`) the block does **four** things (review fix, round 19):
+  1. **Cache-identity namespace** — `MODEL_DIR` is mounted at
+     `/models/<namespace>` (NOT `/model`). LMCache keys every L2 object by
+     `model_config.model` (the `--model` value), so a fixed `/model` path made
+     EVERY deployment share one namespace: different revisions, KV dtypes or
+     geometries could read each other's KV blocks. With the namespace path,
+     each identity gets its own namespace and an incompatible deployment gets a
+     SAFE cache miss — never a wrong read. The namespace is derived from
+     `python3 -m kvpersist.cli model-name` (the verified identity hash) when a
+     kv-persistence checkout is found (`KVP_REPO_ROOT` or `~/kv-persistence`),
+     else from a deterministic hash of the KV-compatibility fields (config.json,
+     weight indexes + shard sizes, kv dtype, max-model-len, block size).
+     `MODEL_DIR` is therefore **required** for `KV_PERSIST=1`.
+  2. `--kv-transfer-config` — the LMCache connector (same JSON as
+     kv-persistence's own launcher).
+  3. `--enable-prompt-tokens-details` — without it `usage.prompt_tokens_details`
+     is never reported, `cached_tokens` (the only machine-readable reuse
+     counter) is unavailable, and kv-persistence's acceptance run
+     (`scripts/test-recovery.sh`) can never PASS.
+  4. `--block-size` pinned (16 by default) — the kv-persistence identity gate
+     (`verify-engine-identity.sh`) needs a verifiable engine argument.
 
-Knobs are documented in `tp4.env.example` / `.ru` / `.zh` (identical names, values
-and order in all three languages).
+Knobs are documented in `tp4.env.example` / `.ru` / `.zh` (identical names,
+values and order in all three languages): `KV_PERSIST`, `KV_PERSIST_HOST`,
+`KV_PERSIST_PORT`, `KV_PERSIST_NAMESPACE`, `BLOCK_SIZE`.
 
 ## Enable it — full flow
 
 1. Install and start the cache service per [Quick Start](Quick-Start) steps 1–6.
 2. In the recipe's `tp4.env` add:
-
-```bash
-KV_PERSIST=1
-```
-
+   ```bash
+   KV_PERSIST=1
+   ```
 3. Launch the recipe exactly as usual:
+   ```bash
+   bash scripts/run-tp4-uva.sh
+   ```
+
+The launcher prints two confirmation lines when the block is active:
+`KV_PERSIST=1: attaching LMCache connector …` and
+`KV_PERSIST=1: cache-identity namespace -> /models/<hash> …`.
+
+## Verify the engine identity before reuse
+
+The recipe's block cannot run kv-persistence's `verify-engine-identity.sh`
+automatically (the recipe has no kv-persistence checkout path wired in), so run
+it manually BEFORE trusting any cache reuse:
 
 ```bash
-bash scripts/run-tp4-uva.sh
+bash ~/kv-persistence/scripts/verify-engine-identity.sh <container-name>
 ```
 
-The launcher prints `KV_PERSIST=1: attaching LMCache connector …` when the block is
-active — that line is your confirmation the cache is attached.
+Exit 0 = identity verified (cache reuse allowed within that scope). Exit 4 =
+MISMATCH (do NOT reuse the cache — reconcile
+`configs/mimo-v2.6-pro/identity.env.local` with the engine args and re-run).
+Exit 5 = INCONCLUSIVE (fix the value sources first). The gate compares the
+container's startup args and the served model's `config.json`; with
+`KV_PERSIST=1` the launcher pins `--block-size` and the namespace mount, so all
+fields are checkable. The gate only *reads* engine config — it does not alter
+production behaviour.
 
-## Verify the engine geometry before reuse
+## Port names on both sides
 
-The recipe's own launcher (`run-tp4-uva.sh` or `run-tp4-hotsplit.sh`) runs vLLM
-without kv-persistence's `verify-engine-identity.sh` gate by default (that change
-could subtly alter the production recipe's behaviour). Once you have vLLM up with
-`KV_PERSIST=1`, run the identity check as a pre-flight step before trusting any
-cache reuse: `bash ~/kv-persistence/scripts/verify-engine-identity.sh <container-name>`.
-If it reports MISMATCH, reconcile `configs/mimo-v2.6-pro/identity.env.local` with
-the engine's args before proceeding. This gate only *reads* engine config, it does
-not alter production behaviour.
+Three different variables name the same endpoint (review note):
+
+| Side | Host | Port |
+|---|---|---|
+| cache service (kv-persistence `configs/generic/lmcache-server.env`) | `LMCACHE_HOST` | `LMCACHE_PORT` |
+| cache service (kv-persistence `configs/generic/cache.env` docs alias) | `KVP_LMCACHE_HOST` | `KVP_LMCACHE_PORT` |
+| recipe launcher (`tp4.env`) | `KV_PERSIST_HOST` | `KV_PERSIST_PORT` |
+
+The recipe side is what vLLM connects WITH; the cache side is what the service
+listens ON. If you change the port on the cache side (`LMCACHE_PORT`), you MUST
+set the same value in `KV_PERSIST_PORT` on the recipe side — otherwise vLLM
+cannot reach the cache and the connector silently retries a dead endpoint. Same
+for the host. Defaults match (`127.0.0.1:5555`).
+
+## Two paths, one cache — what matches and what differs
+
+`kv-persistence/scripts/run-vllm-with-persist.sh` (the specialized launcher) and
+the recipe's `KV_PERSIST=1` branch now agree on everything that determines cache
+compatibility:
+
+| Parameter | kv-persistence launcher | recipe `KV_PERSIST=1` | plain recipe run |
+|---|---|---|---|
+| `--model` | `/models/<namespace>` | `/models/<namespace>` | `/model` or `MODEL_ID` |
+| `--kv-transfer-config` | yes (LMCacheMPConnector) | yes (same JSON) | no |
+| `--enable-prompt-tokens-details` | yes | yes | no |
+| `--block-size` | 16 (pinned) | 16 (pinned) | not passed (engine default 16) |
+| `MAX_NUM_SEQS` | 2 | 2 | 1 or 2 (env) |
+| `KV_CACHE_DTYPE` | `bfloat16` | `bfloat16` | `auto`/`bfloat16` (env) |
+| `MAX_MODEL_LEN` | 1048576 | 1048576 | 1048576 (env) |
+| identity gate | automatic (refuses on mismatch) | manual reminder | none |
+
+The specialized launcher additionally runs the identity gate automatically and
+REFUSES to attach the cache on mismatch; the recipe branch reminds you to run it
+manually. **A value difference in any identity field (dtype string included) is
+a SAFE cache miss** — the namespace hash changes, so the two paths simply stop
+sharing cached blocks. They never read wrong KV; they just stop reusing. If you
+want reuse between both paths, keep the values identical.
 
 ## Disable / rollback
 
@@ -78,11 +143,17 @@ relaunch) — never leave vLLM retrying a dead connector in production.
 |---|---|
 | `run-tp4-uva.sh` | UVA baseline (verified working recipe path) |
 | `run-tp4-hotsplit.sh` | hot/cold expert split (dynamic/static modes) |
+| `kv-persistence/scripts/run-vllm-with-persist.sh` | when you want the identity gate enforced automatically and the full kv-persistence tooling (preflight, benchmark, test-recovery) |
 
-Both accept the same three knobs. Use whichever you run today.
+All three accept the same KV-PERSIST knobs (the specialized launcher reads them
+from kv-persistence's own config instead). Use whichever you run today.
 
 ## What is NOT in the recipe
 
 The cache server itself, capacity policy, identity pins and administrative tools
-live in [kv-persistence](https://github.com/sikkatu/kv-persistence); its wiki is the
-source of truth for configuration and verification.
+live in [kv-persistence](https://github.com/sikkatu/kv-persistence); its wiki is
+the reference for setup, persistence verification and rollback. Note that
+recovery acceptance (`scripts/test-recovery.sh`) still requires a GPU-host run —
+see kv-persistence `docs/final-report.md` for the honest status. The recipe's
+contract tests verify the launcher carries the machinery; they do not prove
+real NVMe recovery by themselves.
