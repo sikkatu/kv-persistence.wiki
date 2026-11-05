@@ -147,22 +147,24 @@ Preconditions for this step (all three required):
 1. **The production recipe must be on disk** at the default location the
    launcher expects (or point `RECIPE_DIR` at it):
    ```bash
-   git clone https://github.com/sikkatu/recipes ~/recipes
+   git clone https://github.com/sikkatu/recipes.git ~/sikkatu-recipes
    ```
    The launcher reads `tp4.env.example` only to reuse the recipe's pinned
    `IMAGE` digest and its checksum-verified `patches/` (mounted read-only); the
    recipe itself is never modified.
-2. **`API_KEY` is required.** The launcher reads it from `live/api_key` in the
-   current directory (or an already-exported `API_KEY`). If you have none yet:
+2. **`API_KEY` is auto-generated.** On the default loopback bind
+   (`BIND=127.0.0.1`) the launcher generates the key on first start and
+   saves it to `live/api_key` (mode 600) -- nothing to do by hand. For a
+   **non-loopback** bind an explicit key is mandatory:
    ```bash
-   mkdir -p live && openssl rand -hex 24 > live/api_key && chmod 600 live/api_key
+   export API_KEY="$(openssl rand -hex 24)"    # write it down
    ```
 3. `MODEL_DIR` must point at the SAME local model directory used in step 3 —
    the identity built there and the weights loaded here must match.
 
 ```bash
 cd "$REPO"
-export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
+export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/sikkatu-recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
 export MODEL_DIR="$HOME/models/<your-model-dir>"
 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```

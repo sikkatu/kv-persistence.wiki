@@ -138,21 +138,22 @@ bash "$REPO/scripts/start-observability.sh"
 1. **生产配方必须在磁盘上**，位于启动器默认期望的路径（或用 `RECIPE_DIR`
    指向它）：
    ```bash
-   git clone https://github.com/sikkatu/recipes ~/recipes
+   git clone https://github.com/sikkatu/recipes.git ~/sikkatu-recipes
    ```
    启动器仅读 `tp4.env.example` 以复用配方固定的 `IMAGE` 摘要及经校验和验证的
    `patches/`（以只读挂载）；配方本身绝不被修改。
-2. **需要 `API_KEY`。** 启动器从当前目录的 `live/api_key` 读取（或已导出的
-   `API_KEY`）。若还没有密钥：
+2. **`API_KEY` 自动生成。** 在默认回环地址（`BIND=127.0.0.1`）上，启动器
+   首次运行时生成密钥并保存到 `live/api_key`（mode 600）——无需手动操作。
+   **非回环**地址必须显式设置密钥：
    ```bash
-   mkdir -p live && openssl rand -hex 24 > live/api_key && chmod 600 live/api_key
+   export API_KEY="$(openssl rand -hex 24)"    # 记下来
    ```
 3. `MODEL_DIR` 必须指向与步骤 3 相同的本地模型目录 —— 这里构建的身份与那里的
    权重必须一致。
 
 ```bash
 cd "$REPO"
-export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
+export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/sikkatu-recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
 export MODEL_DIR="$HOME/models/<your-model-dir>"
 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```

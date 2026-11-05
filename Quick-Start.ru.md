@@ -149,15 +149,17 @@ bash "$REPO/scripts/start-observability.sh"
 1. **Production-рецепт должен лежать на диске** по пути, который ожидает
    лаунчер (либо укажите `RECIPE_DIR` на него):
    ```bash
-   git clone https://github.com/sikkatu/recipes ~/recipes
+   git clone https://github.com/sikkatu/recipes.git ~/sikkatu-recipes
    ```
    Лаунчер читает `tp4.env.example` только чтобы переиспользовать закреплённый
    дайджест `IMAGE` рецепта и его проверенные по контрольным суммам `patches/`
    (монтируются read-only); сам рецепт никогда не изменяется.
-2. **Нужен `API_KEY`.** Лаунчер читает его из `live/api_key` в текущем каталоге
-   (или из уже экспортированного `API_KEY`). Если ключа ещё нет:
+2. **`API_KEY` создаётся автоматически.** На дефолтном loopback-адресе
+   (`BIND=127.0.0.1`) лаунчер генерирует ключ при первом запуске и
+   сохраняет в `live/api_key` (mode 600) -- вручную ничего делать не нужно.
+   Для **не-loopback** адреса ключ обязателен:
    ```bash
-   mkdir -p live && openssl rand -hex 24 > live/api_key && chmod 600 live/api_key
+   export API_KEY="$(openssl rand -hex 24)"    # запишите его
    ```
 3. `MODEL_DIR` должен указывать на ТОТ ЖЕ локальный каталог модели, что и на
    шаге 3 — построенная там идентичность и загружаемые здесь веса обязаны
@@ -165,7 +167,7 @@ bash "$REPO/scripts/start-observability.sh"
 
 ```bash
 cd "$REPO"
-export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
+export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/sikkatu-recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
 export MODEL_DIR="$HOME/models/<your-model-dir>"
 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
