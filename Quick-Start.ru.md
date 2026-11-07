@@ -72,21 +72,21 @@ bash "$REPO/scripts/setup-identity.sh" "$HOME/models/<your-model-dir>"
 python3 -m venv ~/.venvs/lmcache
 ~/.venvs/lmcache/bin/pip install --upgrade pip
 ~/.venvs/lmcache/bin/pip install -r "$REPO/requirements-lmcache.txt"
-export PATH="$HOME/.venvs/lmcache/bin:$PATH"
 ```
 
-Для создания venv требуется Python 3.12 (runtime production-образа и то, на что
-  ориентирован `requirements-lmcache.txt`). На Debian/Ubuntu (tested on Debian 12) системный Python — 3.11:
-  установите интерпретатор 3.12 (например, из bookworm-backports или через pyenv)
-  и используйте `python3.12 -m venv ~/.venvs/lmcache`. Пакет `python3-venv`
-  на Debian ставится отдельно.
+Для создания venv требуется Python 3.12 (runtime production-образа, под него же
+целится `requirements-lmcache.txt`). В Debian/Ubuntu (проверено на Debian 12)
+системный Python 3.11: установите интерпретатор 3.12 (например, из
+bookworm-backports или через pyenv) и создайте venv командой
+`python3.12 -m venv ~/.venvs/lmcache`. Пакет `python3-venv` в Debian
+устанавливается отдельно.
 
-`PATH` экспортируется только в пределах одного терминала (в новом терминале
-повторите этот export, если планируете вызывать `lmcache` напрямую). В КАЖДОМ
-новом терминале повторяйте экспорты (`REPO`, `IMAGE`, `MODEL_DIR`, `PATH`) —
-переменные shell не переживают смену терминала. Если wheel
-не совпадает с ABI образа (ошибки импорта), см. [Устранение неполадок](Troubleshooting.ru) —
-запасной вариант запускает `lmcache server` из самого закреплённого образа.
+Ручной `export PATH=...` больше НЕ нужен (раунд 49): скрипты kv-persistence
+сами находят `~/.venvs/lmcache/bin` и подставляют его в PATH. В новом терминале
+ничего повторять не нужно — IMAGE и MODEL_DIR резолвятся сами (раунд 48).
+Если pip-wheel несовместим с ABI production-образа (ошибки импорта), см.
+[Troubleshooting](Troubleshooting.ru) — запасной вариант запускает
+`lmcache server` из самого закреплённого образа.
 
 ## 5. Предварительная проверка
 
@@ -105,42 +105,37 @@ KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 Ручного копирования здесь не требуется: `setup-identity.sh` (шаг 3) уже
 записал digest; команда выше лишь подтверждает совпадение с каталогом модели.
 
-## 6. Запускаем сервис постоянного кэша
+## 6. Запуск мониторинга, затем сервиса постоянного кэша
 
 ```bash
-bash "$REPO/scripts/start-cache.sh"
+bash "$REPO/scripts/start-observability.sh"    # Prometheus + Grafana + OTel Collector
+# Grafana -> http://localhost:3000 (анонимный Admin, без входа)
+bash "$REPO/scripts/start-cache.sh"            # метрики идут автоматически (раунд 47b)
 ```
 
-Сервис запущен отвязанно (`setsid nohup`), поэтому переживает обрыв SSH и
-закрытие этого терминала; лог и pid — под `KVP_CACHE_ROOT`. Ранее закэшированные
+Стек мониторинга поднимается ПЕРВЫМ: кэш сам находит OTel-коллектор и начинает
+отправлять метрики — флаг `USE_OBSERVABILITY` не нужен. Все порты стека
+привязаны только к `127.0.0.1`.
+
+Сервис кэша запускается отвязанно (`setsid nohup`), поэтому переживает обрыв SSH
+и закрытие терминала; лог и pid — под `KVP_CACHE_ROOT`. Ранее закэшированные
 данные сохраняются — старт никогда не стирает кэш.
 
-### Опционально: lossless-сжатие
+### Lossless-сжатие (по умолчанию с раунда 48)
 
-По умолчанию чанки хранятся байт-в-байт (`LMCACHE_L2_SERDE=none`) — без
-преобразований и внешних зависимостей. Чтобы хранить их со lossless-сжатием
-zstd или lz4 (примерно в 1.1–1.4x меньше на реальных KV-данных):
-
-```bash
-USE_LOSSLESS_SERDE=1 bash "$REPO/scripts/start-cache.sh"     # zstd
-USE_LOSSLESS_SERDE=lz4 bash "$REPO/scripts/start-cache.sh"   # lz4
-```
-
-Тот же переключатель нужен и на шаге 7 (он входит в namespace идентичности
-кэша). `zstd` требует только пакет `zstandard`, `lz4` — только `lz4`: проверка
-до старта требует ровно выбранный кодек, а кэшу `none` пакеты сжатия не нужны
-вообще. Каждый фрейм несёт CRC32: повреждение обнаруживается и трактуется как
-промах кэша, никогда не возвращается как неверный KV.
-
-### Опционально: мониторинг Prometheus + Grafana
+Чанки по умолчанию хранятся со lossless zstd (примерно в 1.1–1.4x меньше на
+реальных KV-нагрузках). Другой кодек:
 
 ```bash
-bash "$REPO/scripts/start-observability.sh"
-# Grafana -> http://localhost:3000 (анонимный Admin, без входа)
+LMCACHE_L2_SERDE=lz4 bash "$REPO/scripts/start-cache.sh"   # lz4
+LMCACHE_L2_SERDE=none bash "$REPO/scripts/start-cache.sh"  # байт-точный raw
 ```
 
-Затем запустите кэш с `USE_OBSERVABILITY=1`, чтобы метрики пошли в коллектор.
-Порты стека привязаны только к 127.0.0.1. Кэш полноценно работает и без стека.
+`zstd` требует только пакет `zstandard`, `lz4` — только `lz4`; проверка перед
+стартом требует ровно выбранный кодек. Каждый фрейм несёт CRC32: повреждение
+обнаруживается и трактуется как cache miss, никогда не возвращается как
+неверный KV. Кодек входит в namespace идентичности кэша: смена кодека делает
+сохранённые чанки безопасным MISS.
 
 ## 7. Запускаем vLLM с кэшем
 

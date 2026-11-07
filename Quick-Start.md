@@ -72,7 +72,6 @@ bash "$REPO/scripts/setup-identity.sh" "$HOME/models/<your-model-dir>"
 python3 -m venv ~/.venvs/lmcache
 ~/.venvs/lmcache/bin/pip install --upgrade pip
 ~/.venvs/lmcache/bin/pip install -r "$REPO/requirements-lmcache.txt"
-export PATH="$HOME/.venvs/lmcache/bin:$PATH"
 ```
 
 Python 3.12 is required to create this venv (the production image's runtime,
@@ -81,13 +80,12 @@ Python 3.12 is required to create this venv (the production image's runtime,
   and use `python3.12 -m venv ~/.venvs/lmcache` instead. `python3-venv` must be
   installed separately on Debian.
 
-Persist `PATH` only if you want the `lmcache` command in new terminals; the
-kv-persistence scripts call `lmcache` resolved through `PATH`. In every NEW
-terminal repeat the exports (`REPO`, `IMAGE`, `MODEL_DIR`, `PATH`) — shell
-variables do not survive a terminal change. If the pip wheel mismatches the
-production image's ABI (import errors), see [Troubleshooting](Troubleshooting) —
-the fallback runs `lmcache server` from the pinned image itself.
-
+No manual `export PATH=...` needed (round 49): the kv-persistence scripts
+resolve `~/.venvs/lmcache/bin` themselves and prepend it to PATH. Nothing has
+to be repeated in new terminals -- IMAGE and MODEL_DIR resolve themselves
+(round 48). If the pip wheel mismatches the production image's ABI (import
+errors), see [Troubleshooting](Troubleshooting) -- the fallback runs
+`lmcache server` from the pinned image itself.
 ## 5. Preflight
 
 ```bash
@@ -104,41 +102,37 @@ KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 No manual copying is needed here: `setup-identity.sh` (step 3) already wrote
 the digest; the command above simply confirms it matches the model dir.
 
-## 6. Start the persistent cache service
+## 6. Start monitoring, then the persistent cache service
+
 ```bash
-bash "$REPO/scripts/start-cache.sh"
+bash "$REPO/scripts/start-observability.sh"    # Prometheus + Grafana + OTel Collector
+# Grafana -> http://localhost:3000 (anonymous Admin, no login)
+bash "$REPO/scripts/start-cache.sh"            # metrics flow automatically (round 47b)
 ```
-The service runs detached (`setsid nohup`), so it survives SSH disconnects and
-closing this terminal; log and pid live under `KVP_CACHE_ROOT`.
+
+The monitoring stack comes FIRST: the cache auto-detects the OTel collector
+and starts pushing metrics -- no `USE_OBSERVABILITY` flag needed. All stack
+ports are bound to `127.0.0.1` only.
+
+The cache service runs detached (`setsid nohup`), so it survives SSH
+disconnects and closing this terminal; log and pid live under `KVP_CACHE_ROOT`.
 Previously cached data is preserved — startup never wipes the cache.
 
-### Optional: lossless compression
+### Lossless compression (default since round 48)
 
-By default chunks are stored byte-exact (`LMCACHE_L2_SERDE=none`) — no
-transform, no extra dependency. To store them with lossless zstd or lz4
-compression instead (roughly 1.1–1.4x smaller on real KV payloads):
-
-```bash
-USE_LOSSLESS_SERDE=1 bash "$REPO/scripts/start-cache.sh"     # zstd
-USE_LOSSLESS_SERDE=lz4 bash "$REPO/scripts/start-cache.sh"   # lz4
-```
-
-The same switch must be used for step 7 (it is part of the cache-identity
-namespace). `zstd` needs only the `zstandard` package, `lz4` only `lz4` — a
-check before start requires exactly the selected codec, and a `none` cache
-needs no compression package at all. Every frame carries a CRC32: corruption
-is detected and reported as a cache miss, never returned as wrong KV.
-
-### Optional: Prometheus + Grafana monitoring
+Chunks are stored with lossless zstd by default (roughly 1.1-1.4x smaller on
+real KV payloads). To use another codec:
 
 ```bash
-bash "$REPO/scripts/start-observability.sh"
-# Grafana -> http://localhost:3000 (anonymous Admin, no login)
+LMCACHE_L2_SERDE=lz4 bash "$REPO/scripts/start-cache.sh"   # lz4
+LMCACHE_L2_SERDE=none bash "$REPO/scripts/start-cache.sh"  # byte-exact raw
 ```
 
-Then start the cache with `USE_OBSERVABILITY=1` so metrics flow to the
-collector. The stack ports are bound to 127.0.0.1 only. The cache works fully
-without the stack.
+`zstd` needs only the `zstandard` package, `lz4` only `lz4` — a check before
+start requires exactly the selected codec. Every frame carries a CRC32:
+corruption is detected and reported as a cache miss, never returned as wrong
+KV. The codec is part of the cache-identity namespace: switching codecs makes
+stored chunks a safe MISS.
 
 ## 7. Launch vLLM with the cache
 

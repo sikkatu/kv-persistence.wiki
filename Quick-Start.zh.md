@@ -66,18 +66,19 @@ bash "$REPO/scripts/setup-identity.sh" "$HOME/models/<your-model-dir>"
 python3 -m venv ~/.venvs/lmcache
 ~/.venvs/lmcache/bin/pip install --upgrade pip
 ~/.venvs/lmcache/bin/pip install -r "$REPO/requirements-lmcache.txt"
-export PATH="$HOME/.venvs/lmcache/bin:$PATH"
 ```
 
-创建 venv 需要 Python 3.12（生产镜像的运行时，也是
-  `requirements-lmcache.txt` 的目标版本）。Debian/Ubuntu (tested on Debian 12) 系统 Python 为 3.11：
-  请另行安装 3.12 解释器（如 bookworm-backports 或 pyenv），改用
-  `python3.12 -m venv ~/.venvs/lmcache`。Debian 上 `python3-venv` 需单独安装。
+创建 venv 需要 Python 3.12（生产镜像的运行时，也是 `requirements-lmcache.txt`
+的目标版本）。Debian/Ubuntu（已在 Debian 12 测试）系统 Python 是 3.11：请安装
+3.12 解释器（例如来自 bookworm-backports 或 pyenv），并用
+`python3.12 -m venv ~/.venvs/lmcache` 创建 venv。`python3-venv` 在 Debian 上需
+单独安装。
 
-`PATH` 只在当前终端有效（若需在新终端直接调用 `lmcache`，请重复此 export）。
-每个新终端都请重新导出 `REPO`、`IMAGE`、`MODEL_DIR`、`PATH` —— shell 变量
-不会跨终端保留。若 pip wheel 与镜像 ABI 不匹配（导入错误），参见
-[故障排查](Troubleshooting.zh) —— 备用方案直接从固定的镜像内运行 `lmcache server`。
+不再需要手动 `export PATH=...`（第 49 轮）：kv-persistence 脚本会自行解析
+`~/.venvs/lmcache/bin` 并加入 PATH。新终端中无需重复任何内容——IMAGE 和
+MODEL_DIR 自动解析（第 48 轮）。若 pip wheel 与生产镜像 ABI 不匹配（导入
+错误），参见 [Troubleshooting](Troubleshooting.zh)——备用方案直接从固定的
+镜像运行 `lmcache server`。
 
 ## 5. 预检
 
@@ -95,41 +96,33 @@ KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 此处不需要手动复制：`setup-identity.sh`（步骤 3）已写入 digest；
 上面的命令只是确认它与模型目录一致。
 
-## 6. 启动持久缓存服务
+## 6. 先启动监控，再启动持久缓存服务
 
 ```bash
-bash "$REPO/scripts/start-cache.sh"
+bash "$REPO/scripts/start-observability.sh"    # Prometheus + Grafana + OTel Collector
+# Grafana -> http://localhost:3000（匿名 Admin，免登录）
+bash "$REPO/scripts/start-cache.sh"            # 指标自动流动（第 47b 轮）
 ```
 
-服务以分离方式运行（`setsid nohup`），因此断开 SSH 或关闭此终端也不会
-中断它；日志和 pid 位于 `KVP_CACHE_ROOT` 下。此前缓存的数据会被
-保留 —— 启动绝不会清空缓存。
+监控栈必须先启动：缓存会自动检测 OTel 收集器并推送指标——无需
+`USE_OBSERVABILITY` 标志。所有栈端口仅绑定 `127.0.0.1`。
 
-### 可选：无损压缩
+缓存服务以分离方式运行（`setsid nohup`），断开 SSH 或关闭终端不受影响；日志和
+pid 位于 `KVP_CACHE_ROOT` 下。此前缓存的数据会被保留——启动绝不会清空缓存。
 
-默认情况下块以逐字节精确方式存储（`LMCACHE_L2_SERDE=none`）—— 不做任何
-变换，也无额外依赖。若要以无损 zstd 或 lz4 压缩存储（真实 KV 负载上约
-1.1–1.4x 更小）：
+### 无损压缩（自第 48 轮起为默认）
+
+块默认以无损 zstd 存储（真实 KV 负载上约 1.1–1.4x 更小）。使用其他编解码器：
 
 ```bash
-USE_LOSSLESS_SERDE=1 bash "$REPO/scripts/start-cache.sh"     # zstd
-USE_LOSSLESS_SERDE=lz4 bash "$REPO/scripts/start-cache.sh"   # lz4
+LMCACHE_L2_SERDE=lz4 bash "$REPO/scripts/start-cache.sh"   # lz4
+LMCACHE_L2_SERDE=none bash "$REPO/scripts/start-cache.sh"  # 字节精确 raw
 ```
 
-第 7 步必须使用同一个开关（它属于缓存身份命名空间）。`zstd` 只需要
-`zstandard` 包，`lz4` 只需要 `lz4`：启动前的检查只要求所选的那一个编解码，
-而 `none` 模式的缓存完全不需要压缩包。每个帧携带 CRC32：损坏会被检测并
-报告为缓存未命中，绝不会作为错误的 KV 返回。
-
-### 可选：Prometheus + Grafana 监控
-
-```bash
-bash "$REPO/scripts/start-observability.sh"
-# Grafana -> http://localhost:3000（匿名 Admin，无需登录）
-```
-
-然后用 `USE_OBSERVABILITY=1` 启动缓存，指标才会流向收集器。栈端口仅绑定
-127.0.0.1。缓存不依赖该栈也能完整工作。
+`zstd` 仅需 `zstandard` 包，`lz4` 仅需 `lz4`；启动前的检查要求确切的所选
+编解码器。每个帧都带 CRC32：损坏会被检测并按 cache miss 处理，绝不会作为错误
+KV 返回。编解码器属于缓存身份命名空间：切换编解码器会使已存储块变成安全的
+MISS。
 
 ## 7. 启动带缓存的 vLLM
 
