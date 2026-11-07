@@ -166,8 +166,16 @@ Preconditions for this step (all three required):
 cd "$REPO"
 export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/sikkatu-recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
 export MODEL_DIR="$HOME/models/<your-model-dir>"
-bash "$REPO/scripts/run-vllm-with-persist.sh"
+KVP_SAME_UID=1 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
+`KVP_SAME_UID=1` (recommended) runs the engine container as YOUR uid:gid --
+no root needed anywhere (the cache service from step 6 then also runs as your
+user). If step 6 used `sudo`, launch with `sudo` too and drop `KVP_SAME_UID`
+(root mode). BOTH processes must see the same UID for the CUDA IPC boundary.
+If you used `USE_LOSSLESS_SERDE=1` in step 6, pass the SAME switch here (it is
+part of the cache identity); since round 46 the launcher records the effective
+codec in `$KVP_CACHE_ROOT/engine-identity.env`, so `verify-engine-identity.sh`
+and `test-recovery.sh` (step 8) work in a fresh terminal without repeating it.
 
 The launcher is based on the production recipe's argument baseline and adds the
 KV connector, the cache-identity namespace mount, `--enable-prompt-tokens-details`

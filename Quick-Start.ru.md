@@ -169,8 +169,17 @@ bash "$REPO/scripts/start-observability.sh"
 cd "$REPO"
 export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/sikkatu-recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
 export MODEL_DIR="$HOME/models/<your-model-dir>"
-bash "$REPO/scripts/run-vllm-with-persist.sh"
+KVP_SAME_UID=1 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
+`KVP_SAME_UID=1` (рекомендуется) запускает контейнер движка под ВАШИМ uid:gid --
+root не нужен нигде (сервис кэша из шага 6 при этом тоже работает под вашим
+пользователем). Если на шаге 6 использовался `sudo`, запускайте тоже с `sudo` и
+уберите `KVP_SAME_UID` (root-режим). ОБА процесса должны видеть один UID на
+границе CUDA IPC. Если на шаге 6 был `USE_LOSSLESS_SERDE=1`, передайте ТОТ ЖЕ
+переключатель сюда (он входит в идентичность кэша); с раунда 46 лаунчер
+записывает эффективный кодек в `$KVP_CACHE_ROOT/engine-identity.env`, поэтому
+`verify-engine-identity.sh` и `test-recovery.sh` (шаг 8) работают в новом
+терминале без повторения переключателя.
 
 Лаунчер основан на аргументах production-рецепта и добавляет KV-коннектор,
 монтирование namespace идентичности кэша, `--enable-prompt-tokens-details` и

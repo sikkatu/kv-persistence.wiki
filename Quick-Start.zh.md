@@ -155,8 +155,15 @@ bash "$REPO/scripts/start-observability.sh"
 cd "$REPO"
 export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/sikkatu-recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
 export MODEL_DIR="$HOME/models/<your-model-dir>"
-bash "$REPO/scripts/run-vllm-with-persist.sh"
+KVP_SAME_UID=1 bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
+`KVP_SAME_UID=1`（推荐）以您的 uid:gid 运行引擎容器——全程无需 root
+（第 6 步的缓存服务此时也以您的用户运行）。若第 6 步用了 `sudo`，这里也用
+`sudo` 并去掉 `KVP_SAME_UID`（root 模式）。两个进程在 CUDA IPC 边界必须看到
+相同的 UID。若第 6 步用了 `USE_LOSSLESS_SERDE=1`，请在此传入相同的开关（它
+属于缓存身份的一部分）；自第 46 轮起，启动器将有效编解码器记录到
+`$KVP_CACHE_ROOT/engine-identity.env`，因此 `verify-engine-identity.sh` 与
+`test-recovery.sh`（第 8 步）在新终端中无需重复该开关。
 
 启动脚本以生产配方的参数为基线，另加 KV 连接器、缓存身份命名空间挂载、
 `--enable-prompt-tokens-details` 和固定的 `--block-size` —— 这**不是**逐项复制
