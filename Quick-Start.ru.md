@@ -108,9 +108,9 @@ KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 ## 6. Запуск мониторинга, затем сервиса постоянного кэша
 
 ```bash
-bash "$REPO/scripts/start-observability.sh"    # Prometheus + Grafana + OTel Collector
+bash "$REPO/scripts/start-all.sh"            # ОДНА команда (раунд 56): мониторинг + кэш + движок
 # Grafana -> http://localhost:3000 (анонимный Admin, без входа)
-bash "$REPO/scripts/start-cache.sh"            # метрики идут автоматически (раунд 47b)
+# пошаговая альтернатива: start-observability.sh -> start-cache.sh -> run-vllm-with-persist.sh
 ```
 
 Стек мониторинга поднимается ПЕРВЫМ: кэш сам находит OTel-коллектор и начинает

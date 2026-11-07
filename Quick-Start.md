@@ -105,9 +105,9 @@ the digest; the command above simply confirms it matches the model dir.
 ## 6. Start monitoring, then the persistent cache service
 
 ```bash
-bash "$REPO/scripts/start-observability.sh"    # Prometheus + Grafana + OTel Collector
+bash "$REPO/scripts/start-all.sh"            # ONE command (round 56): monitoring + cache + engine
 # Grafana -> http://localhost:3000 (anonymous Admin, no login)
-bash "$REPO/scripts/start-cache.sh"            # metrics flow automatically (round 47b)
+# step-by-step alternative: start-observability.sh -> start-cache.sh -> run-vllm-with-persist.sh
 ```
 
 The monitoring stack comes FIRST: the cache auto-detects the OTel collector

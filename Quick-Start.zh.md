@@ -99,9 +99,9 @@ KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 ## 6. 先启动监控，再启动持久缓存服务
 
 ```bash
-bash "$REPO/scripts/start-observability.sh"    # Prometheus + Grafana + OTel Collector
+bash "$REPO/scripts/start-all.sh"            # 一条命令（第 56 轮）：监控 + 缓存 + 引擎
 # Grafana -> http://localhost:3000（匿名 Admin，免登录）
-bash "$REPO/scripts/start-cache.sh"            # 指标自动流动（第 47b 轮）
+# 分步替代：start-observability.sh -> start-cache.sh -> run-vllm-with-persist.sh
 ```
 
 监控栈必须先启动：缓存会自动检测 OTel 收集器并推送指标——无需
