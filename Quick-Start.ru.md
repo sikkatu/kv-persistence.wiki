@@ -167,10 +167,20 @@ bash "$REPO/scripts/start-observability.sh"
 
 ```bash
 cd "$REPO"
-export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/sikkatu-recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
-export MODEL_DIR="$HOME/models/<your-model-dir>"
-KVP_SAME_UID=1 bash "$REPO/scripts/run-vllm-with-persist.sh"
+bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
+Это вся команда (раунд 48) -- без export и флагов. Лаунчер всё резолвит сам:
+* **IMAGE** -- из дайджеста `tp4.env.example` рецепта (далее запоминается в
+  `live/image`);
+* **MODEL_DIR** -- из `live/model_dir` (выставляется при первом запуске),
+  пина идентичности или единственного каталога модели в `~/models`;
+* **same-UID** -- ПО УМОЛЧАНИЮ: контейнер движка работает под вашим
+  `uid:gid`, root нигде не нужен (отключение: `KVP_SAME_UID=0`);
+* кодек по умолчанию -- **lossless zstd**, `USE_LOSSLESS_SERDE` больше не
+  нужен (отключение: `USE_LOSSLESS_SERDE=0` для байт-точного raw).
+Если на шаге 6 использовался `sudo`, запускайте тоже с `sudo` (режим B);
+иначе оба сервиса работают под вашим пользователем (режим A). Оба процесса
+должны видеть один UID на границе CUDA IPC.
 `KVP_SAME_UID=1` (рекомендуется) запускает контейнер движка под ВАШИМ uid:gid --
 root не нужен нигде (сервис кэша из шага 6 при этом тоже работает под вашим
 пользователем). Если на шаге 6 использовался `sudo`, запускайте тоже с `sudo` и

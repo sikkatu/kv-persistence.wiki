@@ -153,10 +153,18 @@ bash "$REPO/scripts/start-observability.sh"
 
 ```bash
 cd "$REPO"
-export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/sikkatu-recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
-export MODEL_DIR="$HOME/models/<your-model-dir>"
-KVP_SAME_UID=1 bash "$REPO/scripts/run-vllm-with-persist.sh"
+bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
+这就是全部命令（第 48 轮）——无需 export 和任何标志。启动器自动解析一切：
+* **IMAGE** —— 从配方的 `tp4.env.example` 摘要读取（然后记入 `live/image`）；
+* **MODEL_DIR** —— 从 `live/model_dir`（首次启动时写入）、身份固定值或
+  `~/models` 下唯一的模型目录读取；
+* **same-UID** 是默认模式——引擎容器以您的 `uid:gid` 运行，全程无需 root
+  （如需 root：`KVP_SAME_UID=0`）；
+* 编解码器默认 **lossless zstd**——不再需要 `USE_LOSSLESS_SERDE`
+  （如需字节精确 raw：`USE_LOSSLESS_SERDE=0`）。
+若第 6 步用了 `sudo`，这里也用 `sudo`（模式 B）；否则两个服务都以您的用户
+运行（模式 A）。两个进程在 CUDA IPC 边界必须看到相同的 UID。
 `KVP_SAME_UID=1`（推荐）以您的 uid:gid 运行引擎容器——全程无需 root
 （第 6 步的缓存服务此时也以您的用户运行）。若第 6 步用了 `sudo`，这里也用
 `sudo` 并去掉 `KVP_SAME_UID`（root 模式）。两个进程在 CUDA IPC 边界必须看到

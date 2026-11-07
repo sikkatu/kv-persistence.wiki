@@ -164,10 +164,21 @@ Preconditions for this step (all three required):
 
 ```bash
 cd "$REPO"
-export IMAGE="$(bash "$REPO/scripts/print-recipe-image.sh" "$HOME/sikkatu-recipes/recipes/rtx-pro-6000/mimo-v2.6-pro-hotsplit")"
-export MODEL_DIR="$HOME/models/<your-model-dir>"
-KVP_SAME_UID=1 bash "$REPO/scripts/run-vllm-with-persist.sh"
+bash "$REPO/scripts/run-vllm-with-persist.sh"
 ```
+That is the whole command (round 48) -- no exports, no flags. The launcher
+resolves everything by itself:
+* **IMAGE** -- from the recipe's `tp4.env.example` digest (then remembered in
+  `live/image`);
+* **MODEL_DIR** -- from `live/model_dir` (set on first launch), the identity
+  pin, or the single model directory under `~/models`;
+* **same-UID** is the DEFAULT -- the engine container runs as your `uid:gid`,
+  no root anywhere (opt out with `KVP_SAME_UID=0` for the root fallback);
+* the codec defaults to **lossless zstd** -- `USE_LOSSLESS_SERDE` is no longer
+  needed (opt out with `USE_LOSSLESS_SERDE=0` for byte-exact raw).
+If step 6 used `sudo`, run this with `sudo` too (mode B, root); otherwise both
+services run as your user (mode A). BOTH must see the same UID for the CUDA
+IPC boundary.
 `KVP_SAME_UID=1` (recommended) runs the engine container as YOUR uid:gid --
 no root needed anywhere (the cache service from step 6 then also runs as your
 user). If step 6 used `sudo`, launch with `sudo` too and drop `KVP_SAME_UID`
