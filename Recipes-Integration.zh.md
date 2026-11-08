@@ -132,6 +132,23 @@ vLLM 启动时服务未运行 —— 移除 `KV_PERSIST=1` 并使用普通配方
 三者接受相同的 KV-PERSIST 参数（专用启动器从 kv-persistence 自身的配置读取）。
 使用你今天运行的那个。
 
+## 一条命令，两条引擎路径（KVP_ENGINE）
+`kv-persistence/scripts/start-all.sh` 一条命令启动整个栈（监控 + 缓存 +
+引擎），并通过 `KVP_ENGINE` 选择引擎启动器：
+
+* `KVP_ENGINE=kv`（默认）——`run-vllm-with-persist.sh`；
+* `KVP_ENGINE=recipe`——本配方的 `run-tp4-hotsplit.sh`（`KV_PERSIST=1`），
+  已委托——同一条栈，一条命令。
+
+两条路径共享（已测试）：一个 API 密钥（`~/.config/kvp/api_key`，两条路径在
+loopback 绑定下自动生成；绝不进 argv）、一个热专家预算默认值（30 GiB）、
+一条容器名记录（每次启动都写 `live/engine_container`——`stop-engine.sh` /
+`kvp down|logs|status` 停止的正是已启动的容器）。委托固定
+`KV_CACHE_DTYPE=bfloat16`；recipe 的默认 `auto` 在哈希 namespace 之前解析为
+模型 dtype，因此两者共享一个缓存 namespace（该替换在
+`tests/test_engine_delegation.py` 中经行为验证）。默认保持 `kv`，直到硬件
+运行确认 recipe 路径。
+
 ## 启动器块如何被测试
 
 契约测试（文本检查）加上 `sikkatu/recipes/tests/test_kv_persist_behaviour.py`

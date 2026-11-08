@@ -158,6 +158,25 @@ relaunch) — never leave vLLM retrying a dead connector in production.
 All three accept the same KV-PERSIST knobs (the specialized launcher reads them
 from kv-persistence's own config instead). Use whichever you run today.
 
+## One command, two engine paths (KVP_ENGINE)
+`kv-persistence/scripts/start-all.sh` runs the WHOLE stack (observability +
+cache + engine) in one command and picks the engine launcher via `KVP_ENGINE`:
+
+* `KVP_ENGINE=kv` (DEFAULT) -- `run-vllm-with-persist.sh`;
+* `KVP_ENGINE=recipe` -- this recipe's `run-tp4-hotsplit.sh` with
+  `KV_PERSIST=1`, delegated -- the same stack, one command.
+
+What both paths share (tested): ONE API key (`~/.config/kvp/api_key`,
+auto-generated on a loopback bind on both paths; never in argv), ONE
+hot-expert budget default (30 GiB), ONE container-name record
+(`live/engine_container`, written at each launch -- `stop-engine.sh` /
+`kvp down|logs|status` stop exactly what was started). The delegation pins
+`KV_CACHE_DTYPE=bfloat16`; the recipe default `auto` resolves to the model
+dtype BEFORE hashing the namespace, so both share one cache namespace (the
+substitution is verified behaviourally in
+`tests/test_engine_delegation.py`). The default stays `kv` until a hardware
+run confirms the recipe path.
+
 ## How the launcher block is tested
 
 Contract tests (string checks) plus BEHAVIOURAL tests in
