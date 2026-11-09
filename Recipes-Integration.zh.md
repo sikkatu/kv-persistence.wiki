@@ -155,6 +155,12 @@ loopback 绑定下自动生成；绝不进 argv）、一个热专家预算默认
 醒目 WARNING。仅随手 export `KVP_MODEL_NAME` 不会改变任何东西——这是
 有意为之。
 
+对于 /sys 报告 `numa_node=-1` 的 VM（Proxmox 等——PCI NUMA 拓扑未透传），
+NUMA 绑定需要显式的 GPU→node 映射：`HOTSPLIT_NUMA_MAP="0:0,1:0,2:1,3:1"`
+——逗号分隔的 `gpu:node` 对（第 74 轮：校验器只接受这一格式，即
+`patches/numa_bind.py` 解析、`tp4.env.example` 记载的格式）。请先用
+`numactl --hardware` 确认拓扑。
+
 ## 启动器块如何被测试
 
 契约测试（文本检查）加上 `sikkatu/recipes/tests/test_kv_persist_behaviour.py`

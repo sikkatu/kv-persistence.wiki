@@ -184,6 +184,13 @@ parity testing and requires EXPLICIT consent
 is used and when an un-consented value is IGNORED. A random export of
 `KVP_MODEL_NAME` alone changes nothing -- this is deliberate.
 
+For a VM where /sys reports `numa_node=-1` (Proxmox etc. -- the PCI NUMA
+topology is not passed through), the NUMA binding needs an explicit
+GPU→node map: `HOTSPLIT_NUMA_MAP="0:0,1:0,2:1,3:1"` -- `gpu:node` pairs
+joined by commas (round 74: the validator accepts exactly this format, the
+one `patches/numa_bind.py` parses and `tp4.env.example` documents). Confirm
+the topology first with `numactl --hardware`.
+
 ## How the launcher block is tested
 
 Contract tests (string checks) plus BEHAVIOURAL tests in
