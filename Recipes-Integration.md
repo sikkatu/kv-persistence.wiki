@@ -177,6 +177,13 @@ substitution is verified behaviourally in
 `tests/test_engine_delegation.py`). The default stays `kv` until a hardware
 run confirms the recipe path.
 
+The cache namespace is normally derived from the identity config (the
+model-separation guard). The `KVP_MODEL_NAME` override exists only for
+parity testing and requires EXPLICIT consent
+(`KVP_ALLOW_NAMESPACE_OVERRIDE=1`); a loud WARNING is printed both when it
+is used and when an un-consented value is IGNORED. A random export of
+`KVP_MODEL_NAME` alone changes nothing -- this is deliberate.
+
 ## How the launcher block is tested
 
 Contract tests (string checks) plus BEHAVIOURAL tests in

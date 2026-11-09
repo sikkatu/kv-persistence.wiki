@@ -149,6 +149,12 @@ loopback 绑定下自动生成；绝不进 argv）、一个热专家预算默认
 `tests/test_engine_delegation.py` 中经行为验证）。默认保持 `kv`，直到硬件
 运行确认 recipe 路径。
 
+缓存 namespace 通常由身份配置派生（模型隔离的保护）。`KVP_MODEL_NAME`
+覆盖仅为 parity 测试而存在，且需要显式同意
+（`KVP_ALLOW_NAMESPACE_OVERRIDE=1`）；使用时和未同意值被忽略时都会打印
+醒目 WARNING。仅随手 export `KVP_MODEL_NAME` 不会改变任何东西——这是
+有意为之。
+
 ## 启动器块如何被测试
 
 契约测试（文本检查）加上 `sikkatu/recipes/tests/test_kv_persist_behaviour.py`
