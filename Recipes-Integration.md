@@ -187,6 +187,12 @@ as the engine's UID via `KVP_SAME_UID=1`). Honest scope: a pre-flight
 catches a dead channel at start, not a server that dies mid-load. Skip
 explicitly with `KVP_SKIP_IPC_TEST=1` (not recommended).
 
+Round 78 review fixes: `CONTAINER=` from the environment WINS on the recipe
+path (priority `CONTAINER` > `KVP_ENGINE_CONTAINER` > default) and is what
+`stop-engine.sh` / `kvp down` stops; an explicit `API_KEY` replaces the
+canonical key file (`~/.config/kvp/api_key`) with a loud WARNING -- no
+split-brain where the running server and the tooling see different keys.
+
 The cache namespace is normally derived from the identity config (the
 model-separation guard). The `KVP_MODEL_NAME` override exists only for
 parity testing and requires EXPLICIT consent
