@@ -148,6 +148,14 @@ loopback 绑定下自动生成；绝不进 argv）、一个热专家预算默认
 模型 dtype，因此两者共享一个缓存 namespace（该替换在
 `tests/test_engine_delegation.py` 中经行为验证）。默认保持 `kv`，直到硬件
 运行确认 recipe 路径。
+两条路径在模型加载前运行相同的预检（第 77 轮）：lmcache RPC 探测
+（`kvpersist.mp_ping`）和 CUDA IPC 边界测试（`scripts/ipc-test.sh`）——此前
+它们只接在 kv 启动器里，委派路径会加载 130 个分片（约 15 分钟）后死在
+`register_kv_cache`（`CUDA_ERROR_MAP_FAILED`），加载前没有任何检查。预检失败
+即拒绝启动（“nothing was started”）并给出修复方式（缓存服务在容器里
+`KVP_LAUNCH_MODE=docker`，或以引擎 UID 运行 `KVP_SAME_UID=1`）。诚实的范围：
+预检只能发现启动时的死通道，不能发现加载中途的服务死亡。显式跳过——
+`KVP_SKIP_IPC_TEST=1`（不推荐）。
 
 缓存 namespace 通常由身份配置派生（模型隔离的保护）。`KVP_MODEL_NAME`
 覆盖仅为 parity 测试而存在，且需要显式同意

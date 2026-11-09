@@ -176,6 +176,16 @@ dtype BEFORE hashing the namespace, so both share one cache namespace (the
 substitution is verified behaviourally in
 `tests/test_engine_delegation.py`). The default stays `kv` until a hardware
 run confirms the recipe path.
+Both paths run the SAME pre-flights (round 77) before the model load: the
+lmcache RPC probe (`kvpersist.mp_ping`) and the CUDA IPC boundary test
+(`scripts/ipc-test.sh`) -- previously they were wired only into the kv
+launcher, so the delegated path loaded 130 shards (~15 min) and died at
+`register_kv_cache` (`CUDA_ERROR_MAP_FAILED`) with no check before it. A
+failed pre-flight refuses the launch ("nothing was started") and names the
+fix (run the cache server in the container via `KVP_LAUNCH_MODE=docker`, or
+as the engine's UID via `KVP_SAME_UID=1`). Honest scope: a pre-flight
+catches a dead channel at start, not a server that dies mid-load. Skip
+explicitly with `KVP_SKIP_IPC_TEST=1` (not recommended).
 
 The cache namespace is normally derived from the identity config (the
 model-separation guard). The `KVP_MODEL_NAME` override exists only for
