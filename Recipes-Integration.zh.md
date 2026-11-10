@@ -136,9 +136,11 @@ vLLM 启动时服务未运行 —— 移除 `KV_PERSIST=1` 并使用普通配方
 `kv-persistence/scripts/start-all.sh` 一条命令启动整个栈（监控 + 缓存 +
 引擎），并通过 `KVP_ENGINE` 选择引擎启动器：
 
-* `KVP_ENGINE=kv`（默认）——`run-vllm-with-persist.sh`；
-* `KVP_ENGINE=recipe`——本配方的 `run-tp4-hotsplit.sh`（`KV_PERSIST=1`），
-  已委托——同一条栈，一条命令。
+* `KVP_ENGINE=recipe`（第 80 轮起为默认——硬件验证
+  已通过 2026-11-10：same-UID 引擎，两个恢复场景均 PASS，磁盘 KV
+  得到证明）——本配方的 `run-tp4-hotsplit.sh` 加上 `KV_PERSIST=1`；
+* `KVP_ENGINE=kv`（旧版）——`run-vllm-with-persist.sh`，仅保留到第 80 轮
+  清理将其删除；所有共享检查都在 `env.sh` 中，两条路径都会运行。
 
 两条路径共享（已测试）：一个 API 密钥（`~/.config/kvp/api_key`，两条路径在
 loopback 绑定下自动生成；绝不进 argv）、一个热专家预算默认值（30 GiB）、

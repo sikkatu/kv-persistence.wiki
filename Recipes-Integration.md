@@ -162,9 +162,13 @@ from kv-persistence's own config instead). Use whichever you run today.
 `kv-persistence/scripts/start-all.sh` runs the WHOLE stack (observability +
 cache + engine) in one command and picks the engine launcher via `KVP_ENGINE`:
 
-* `KVP_ENGINE=kv` (DEFAULT) -- `run-vllm-with-persist.sh`;
-* `KVP_ENGINE=recipe` -- this recipe's `run-tp4-hotsplit.sh` with
-  `KV_PERSIST=1`, delegated -- the same stack, one command.
+* `KVP_ENGINE=recipe` (DEFAULT since round 80 -- hardware validation
+  PASSED 2026-11-10: same-UID engine, both recovery scenarios PASS with
+  disk-backed KV proven) -- this recipe's `run-tp4-hotsplit.sh` with
+  `KV_PERSIST=1`;
+* `KVP_ENGINE=kv` (LEGACY) -- `run-vllm-with-persist.sh`, kept only until
+  the round-80 cleanup deletes it; every shared check lives in `env.sh`
+  and runs on both paths.
 
 What both paths share (tested): ONE API key (`~/.config/kvp/api_key`,
 auto-generated on a loopback bind on both paths; never in argv), ONE
