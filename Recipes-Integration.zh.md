@@ -162,6 +162,18 @@ loopback 绑定下自动生成；绝不进 argv）、一个热专家预算默认
 停止的正是它；显式 `API_KEY` 会带响亮 WARNING 替换规范密钥文件
 （`~/.config/kvp/api_key`）——不再出现运行中的服务与工具看到不同密钥的脑裂。
 
+第 79 轮审阅修复（反复出现的 `register_kv_caches` 300 秒超时，已在硬件上
+定位根源）：委派的 recipe 路径以 ROOT 运行引擎，而主机上的缓存服务以您的
+普通用户运行——正是这种 UID 错配导致 `CUDA_ERROR_MAP_FAILED`（"Failed to
+open/create interprocess memory file / remote IPC semaphore pool" = EACCES，
+/dev/shm 中 root 所有的 `cuda.shm.*`）。recipe 启动器现在**默认**以
+`$(id -u):$(id -g)` 运行引擎（`KVP_SAME_UID=1`，与第 45h/48 轮起 kv 启动器
+的契约相同；退出用 `KVP_SAME_UID=0`，root 回退），HOME/HF/XDG/TRITON 缓存
+放在 `/tmp`。recipe 路径的 API 等待与 `test-recovery.sh` 现在按缓存服务日志
+中新鲜的 `Error handling operation` fail-fast（打印根因，不再静默等 300 秒）；
+`test-recovery.sh` 在容器死亡时打印 `docker logs`，并在场景 B 中于
+`docker start` 之前运行 CUDA IPC 预检。
+
 缓存 namespace 通常由身份配置派生（模型隔离的保护）。`KVP_MODEL_NAME`
 覆盖仅为 parity 测试而存在，且需要显式同意
 （`KVP_ALLOW_NAMESPACE_OVERRIDE=1`）；使用时和未同意值被忽略时都会打印

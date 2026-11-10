@@ -193,6 +193,20 @@ path (priority `CONTAINER` > `KVP_ENGINE_CONTAINER` > default) and is what
 canonical key file (`~/.config/kvp/api_key`) with a loud WARNING -- no
 split-brain where the running server and the tooling see different keys.
 
+Round 79 review fix (the recurring `register_kv_caches` 300 s timeout,
+root-caused on hardware): the delegated recipe path ran the engine as ROOT
+while the cache server runs as your user -- the exact uid mismatch behind
+`CUDA_ERROR_MAP_FAILED` ("Failed to open/create interprocess memory file /
+remote IPC semaphore pool" = EACCES on root-owned `cuda.shm.*` in /dev/shm).
+The recipe launcher now runs the engine as `$(id -u):$(id -g)` by DEFAULT
+(`KVP_SAME_UID=1`, same contract as the kv launcher since round 45h/48; opt
+out with `KVP_SAME_UID=0` for the root fallback) with HOME/HF/XDG/TRITON
+caches on `/tmp`. The recipe API-wait and `test-recovery.sh` now fail-fast on
+a fresh `Error handling operation` in the cache-server log (root cause
+printed, no silent 300 s wait); `test-recovery.sh` prints `docker logs` when
+the container dies and runs the CUDA IPC pre-flight BEFORE `docker start` in
+scenario B.
+
 The cache namespace is normally derived from the identity config (the
 model-separation guard). The `KVP_MODEL_NAME` override exists only for
 parity testing and requires EXPLICIT consent

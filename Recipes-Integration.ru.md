@@ -190,6 +190,21 @@ UID движка через `KVP_SAME_UID=1`). Честная граница: pr
 канонический файл ключа (`~/.config/kvp/api_key`) с громким WARNING -- никакого
 split-brain, когда работающий сервер и инструменты видят разные ключи.
 
+Исправление ревью-раунда 79 (корень повторяющегося таймаута
+`register_kv_caches` (300 с), найден на железе): делегированный рецептный
+путь запускал движок как ROOT, а кэш-сервер на хосте работает от вашего
+пользователя -- именно этот разрыв UID даёт `CUDA_ERROR_MAP_FAILED`
+("Failed to open/create interprocess memory file / remote IPC semaphore
+pool" = EACCES на root-owned `cuda.shm.*` в /dev/shm). Рецептный лаунчер
+теперь запускает движок как `$(id -u):$(id -g)` ПО УМОЛЧАНИЮ
+(`KVP_SAME_UID=1`, тот же контракт, что у kv-лаунчера с раунда 45h/48;
+отказ -- `KVP_SAME_UID=0`, root-fallback) с HOME/HF/XDG/TRITON-кэшами на
+`/tmp`. Ожидание API в рецептном пути и `test-recovery.sh` теперь fail-fast
+по свежему `Error handling operation` в логе кэш-сервера (причина печатается,
+никакого молчаливого ожидания 300 с); `test-recovery.sh` печатает
+`docker logs` при смерти контейнера и прогоняет CUDA IPC pre-flight ДО
+`docker start` в сценарии B.
+
 Namespace кэша обычно выводится из конфига идентичности (защита от смешения
 моделей). Override `KVP_MODEL_NAME` нужен только для parity-тестов и
 требует ЯВНОГО согласия (`KVP_ALLOW_NAMESPACE_OVERRIDE=1`); громкий WARNING
