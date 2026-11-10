@@ -15,7 +15,7 @@ content is effortful but not impossible.
 | Filesystem permissions | `KVP_CACHE_ROOT` created `chmod 700`; no script ever loosens it. The systemd wrapper (`systemd/kvp-lmcache-server`) **enforces 0700 at startup and refuses to run without it** — `StateDirectory=` alone would create the directory `0755`, and a world-readable cache root is a breach of this threat model (KV data is chat text in disguise). |
 | Management endpoint | lmcache HTTP frontend binds `127.0.0.1` only; do not proxy without authentication |
 | Cache request port | ZMQ on `127.0.0.1:5555` (loopback) |
-| Credentials | never in the repository or cache config; the vLLM API key lives in the recipe's own `live/api_key` (chmod 600, gitignored) |
+| Credentials | never in the repository or cache config; the vLLM API key lives in the canonical `$HOME/.config/kvp/api_key` (chmod 600; `live/api_key` is a mirror for older tooling) |
 | Logging | scripts and admin CLI log keys, sizes and counts only — never prompt text or headers |
 | Namespace isolation | incompatible deployments cannot read each other's KV data |
 | Deletion safety | `purge` refuses paths outside `KVP_CACHE_ROOT` (exit 2) and requires `--yes`. The cache is FLAT: `*.bin` files directly under the root (namespaces are file-name prefixes), plus legacy `kvp-*` dirs if any. Targeted cleanup by EXACT namespace name (`purge --namespace=NAME --yes`), bulk by `purge --all --yes`, crash leftovers by `purge --tmp --yes` (which never touches real cache files or in-flight writes) |

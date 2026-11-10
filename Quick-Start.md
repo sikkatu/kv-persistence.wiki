@@ -148,7 +148,8 @@ Preconditions for this step (all three required):
    recipe itself is never modified.
 2. **`API_KEY` is auto-generated.** On the default loopback bind
    (`BIND=127.0.0.1`) the launcher generates the key on first start and
-   saves it to `live/api_key` (mode 600) -- nothing to do by hand. For a
+   saves it to the canonical `$HOME/.config/kvp/api_key` (mode 600;
+   `live/api_key` is a mirror for older tooling) -- nothing to do by hand. For a
    **non-loopback** bind an explicit key is mandatory:
    ```bash
    export API_KEY="$(openssl rand -hex 24)"    # write it down

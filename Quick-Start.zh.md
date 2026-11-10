@@ -136,7 +136,8 @@ MISS。
    启动器仅读 `tp4.env.example` 以复用配方固定的 `IMAGE` 摘要及经校验和验证的
    `patches/`（以只读挂载）；配方本身绝不被修改。
 2. **`API_KEY` 自动生成。** 在默认回环地址（`BIND=127.0.0.1`）上，启动器
-   首次运行时生成密钥并保存到 `live/api_key`（mode 600）——无需手动操作。
+   首次运行时生成密钥并保存到规范路径 `$HOME/.config/kvp/api_key`
+   （mode 600；`live/api_key` 是镜像）——无需手动操作。
    **非回环**地址必须显式设置密钥：
    ```bash
    export API_KEY="$(openssl rand -hex 24)"    # 记下来
