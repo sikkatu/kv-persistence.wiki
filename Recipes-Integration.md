@@ -166,9 +166,8 @@ cache + engine) in one command and picks the engine launcher via `KVP_ENGINE`:
   PASSED 2026-11-10: same-UID engine, both recovery scenarios PASS with
   disk-backed KV proven) -- this recipe's `run-tp4-hotsplit.sh` with
   `KV_PERSIST=1`;
-* `KVP_ENGINE=kv` (LEGACY) -- `run-vllm-with-persist.sh`, kept only until
-  the round-80 cleanup deletes it; every shared check lives in `env.sh`
-  and runs on both paths.
+* the legacy kv launcher (`run-vllm-with-persist.sh`) was DELETED in round 80b;
+  `KVP_ENGINE=kv` fails with an honest error. Every shared check lives in `env.sh`.
 
 What both paths share (tested): ONE API key (`~/.config/kvp/api_key`,
 auto-generated on a loopback bind on both paths; never in argv), ONE

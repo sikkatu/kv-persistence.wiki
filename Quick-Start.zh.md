@@ -101,7 +101,7 @@ KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 ```bash
 bash "$REPO/scripts/start-all.sh"            # 一条命令（第 56 轮）：监控 + 缓存 + 引擎
 # Grafana -> http://localhost:3000（匿名 Admin，免登录）
-# 分步替代：start-observability.sh -> start-cache.sh -> run-vllm-with-persist.sh
+# 分步替代：start-observability.sh -> start-cache.sh -> start-all.sh
 ```
 
 监控栈必须先启动：缓存会自动检测 OTel 收集器并推送指标——无需
@@ -146,7 +146,7 @@ MISS。
 
 ```bash
 cd "$REPO"
-bash "$REPO/scripts/run-vllm-with-persist.sh"
+bash "$REPO/scripts/start-all.sh"
 ```
 这就是全部命令（第 48 轮）——无需 export 和任何标志。启动器自动解析一切：
 * **IMAGE** —— 从配方的 `tp4.env.example` 摘要读取（然后记入 `live/image`）；

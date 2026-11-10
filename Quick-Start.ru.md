@@ -110,7 +110,7 @@ KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 ```bash
 bash "$REPO/scripts/start-all.sh"            # ОДНА команда (раунд 56): мониторинг + кэш + движок
 # Grafana -> http://localhost:3000 (анонимный Admin, без входа)
-# пошаговая альтернатива: start-observability.sh -> start-cache.sh -> run-vllm-with-persist.sh
+# пошаговая альтернатива: start-observability.sh -> start-cache.sh -> start-all.sh
 ```
 
 Стек мониторинга поднимается ПЕРВЫМ: кэш сам находит OTel-коллектор и начинает
@@ -162,7 +162,7 @@ LMCACHE_L2_SERDE=none bash "$REPO/scripts/start-cache.sh"  # байт-точны
 
 ```bash
 cd "$REPO"
-bash "$REPO/scripts/run-vllm-with-persist.sh"
+bash "$REPO/scripts/start-all.sh"
 ```
 Это вся команда (раунд 48) -- без export и флагов. Лаунчер всё резолвит сам:
 * **IMAGE** -- из дайджеста `tp4.env.example` рецепта (далее запоминается в

@@ -107,7 +107,7 @@ the digest; the command above simply confirms it matches the model dir.
 ```bash
 bash "$REPO/scripts/start-all.sh"            # ONE command (round 56): monitoring + cache + engine
 # Grafana -> http://localhost:3000 (anonymous Admin, no login)
-# step-by-step alternative: start-observability.sh -> start-cache.sh -> run-vllm-with-persist.sh
+# step-by-step alternative: start-observability.sh -> start-cache.sh -> start-all.sh
 ```
 
 The monitoring stack comes FIRST: the cache auto-detects the OTel collector
@@ -158,7 +158,7 @@ Preconditions for this step (all three required):
 
 ```bash
 cd "$REPO"
-bash "$REPO/scripts/run-vllm-with-persist.sh"
+bash "$REPO/scripts/start-all.sh"
 ```
 That is the whole command (round 48) -- no exports, no flags. The launcher
 resolves everything by itself:
