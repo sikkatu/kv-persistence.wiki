@@ -172,12 +172,14 @@ What the stack shares (tested): ONE API key (`~/.config/kvp/api_key`,
 auto-generated on a loopback bind; never in argv), ONE
 hot-expert budget default (30 GiB), ONE container-name record
 (`live/engine_container`, written at each launch -- `stop-engine.sh` /
-`kvp down|logs|status` stop exactly what was started). The delegation pins
-`KV_CACHE_DTYPE=bfloat16`; the recipe default `auto` resolves to the model
-dtype BEFORE hashing the namespace, so the cache namespace is identical (the
-substitution is verified behaviourally in
-`tests/test_engine_delegation.py`). The default has been `recipe` since round 80
-(hardware validation PASSED 2026-11-10).
+`kvp down|logs|status` stop exactly what was started). The `KV_CACHE_DTYPE` value comes from `tp4.env` (the recipe default is
+`auto` -- it resolves to the model dtype, bfloat16 for MiMo, BEFORE hashing
+the namespace) or from an explicit export; the bfloat16 value in
+start-all.sh is only the fallback when nothing is set. The resolved value is
+what the cache namespace hashes -- switching values is a safe cache miss,
+never a wrong read (the substitution is verified behaviourally in
+`tests/test_engine_delegation.py`). The default has been `recipe` since
+round 80 (hardware validation PASSED 2026-11-10).
 The engine path runs the pre-flights (round 77) before the model load: the
 lmcache RPC probe (`kvpersist.mp_ping`) and the CUDA IPC boundary test
 (`scripts/ipc-test.sh`) -- before round 77 they were wired only into the legacy

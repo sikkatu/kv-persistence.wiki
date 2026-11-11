@@ -147,11 +147,12 @@ vLLM 启动时服务未运行 —— 移除 `KV_PERSIST=1` 并使用普通配方
 技术栈共享（已测试）：一个 API 密钥（`~/.config/kvp/api_key`，技术栈在
 loopback 绑定下自动生成；绝不进 argv）、一个热专家预算默认值（30 GiB）、
 一条容器名记录（每次启动都写 `live/engine_container`——`stop-engine.sh` /
-`kvp down|logs|status` 停止的正是已启动的容器）。委托固定
-`KV_CACHE_DTYPE=bfloat16`；recipe 的默认 `auto` 在哈希 namespace 之前解析为
-模型 dtype，因此两者共享一个缓存 namespace（该替换在
-`tests/test_engine_delegation.py` 中经行为验证）。默认保持 `kv`，直到硬件
-运行确认 recipe 路径。
+`kvp down|logs|status` 停止的正是已启动的容器）。`KV_CACHE_DTYPE` 取自 `tp4.env`（recipe 默认为 `auto`，在哈希 namespace
+之前解析为模型 dtype——MiMo 为 bfloat16）或显式 export；start-all.sh 里的
+bfloat16 只是未设置时的回退值。解析后的值参与缓存 namespace 哈希——切换取值
+是安全的缓存未命中，绝不会是错误读取（该替换在
+`tests/test_engine_delegation.py` 中经行为验证）。默认值自第 80 轮起为
+`recipe`（硬件验证已通过 2026-11-10）。
 引擎路径在模型加载前运行预检（第 77 轮）：lmcache RPC 探测
 （`kvpersist.mp_ping`）和 CUDA IPC 边界测试（`scripts/ipc-test.sh`）——此前
 它们只接在 kv 启动器里，委派路径会加载 130 个分片（约 15 分钟）后死在

@@ -69,9 +69,6 @@ bash scripts/benchmark.sh after-vllm-restart 3000     # cached_tokens must be > 
 Note: the actual container name is recorded in `live/engine_container` —
 the current recipe runs `mimo-pro-tp4-hotsplit`. The canonical API key is
 `~/.config/kvp/api_key` (`live/api_key` is a mirror for older tooling).
-Note: the actual container name is recorded in `live/engine_container` —
-the current recipe runs `mimo-pro-tp4-hotsplit`. The canonical API key is
-`~/.config/kvp/api_key` (`live/api_key` is a mirror for older tooling).
 
 ## Scenario B — both services restart, NVMe data kept
 

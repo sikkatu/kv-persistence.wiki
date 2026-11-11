@@ -68,11 +68,11 @@ python3 -m venv ~/.venvs/lmcache
 ~/.venvs/lmcache/bin/pip install -r "$REPO/requirements-lmcache.txt"
 ```
 
-创建 venv 需要 Python 3.12（生产镜像的运行时，也是 `requirements-lmcache.txt`
-的目标版本）。Debian/Ubuntu（已在 Debian 12 测试）系统 Python 是 3.11：请安装
-3.12 解释器（例如来自 bookworm-backports 或 pyenv），并用
-`python3.12 -m venv ~/.venvs/lmcache` 创建 venv。`python3-venv` 在 Debian 上需
-单独安装。
+创建 venv 需要 **Python 3.12 或更新版本**——已验证的主机运行在 **3.13.15**
+（生产镜像自带 3.12；`requirements-lmcache.txt` 两者皆可）。Debian/Ubuntu（已在
+Debian 12 测试）系统 Python 是 3.11：请安装更新的解释器（bookworm-backports 或
+pyenv），并用 `python3.13 -m venv ~/.venvs/lmcache`（或 `python3.12`）创建 venv。
+`python3-venv` 在 Debian 上需单独安装。
 
 不再需要手动 `export PATH=...`（第 49 轮）：kv-persistence 脚本会自行解析
 `~/.venvs/lmcache/bin` 并加入 PATH。新终端中无需重复任何内容——IMAGE 和
@@ -160,18 +160,17 @@ bash "$REPO/scripts/start-all.sh"
   （如需字节精确 raw：`USE_LOSSLESS_SERDE=0`）。
 若第 6 步用了 `sudo`，这里也用 `sudo`（模式 B）；否则两个服务都以您的用户
 运行（模式 A）。两个进程在 CUDA IPC 边界必须看到相同的 UID。
-`KVP_SAME_UID=1`（推荐）以您的 uid:gid 运行引擎容器——全程无需 root
-（第 6 步的缓存服务此时也以您的用户运行）。若第 6 步用了 `sudo`，这里也用
-`sudo` 并去掉 `KVP_SAME_UID`（root 模式）。两个进程在 CUDA IPC 边界必须看到
-相同的 UID。若第 6 步用了 `USE_LOSSLESS_SERDE=1`，请在此传入相同的开关（它
+`KVP_SAME_UID=1`（默认）以您的 uid:gid 运行引擎容器——全程无需 root；
+缓存服务也以同一用户运行。若第 6 步用了 `sudo`，这里也用 `sudo` 并去掉
+`KVP_SAME_UID`（root 模式）。两个进程在 CUDA IPC 边界必须看到相同的 UID。若第 6 步用了 `USE_LOSSLESS_SERDE=1`，请在此传入相同的开关（它
 属于缓存身份的一部分）；自第 46 轮起，启动器将有效编解码器记录到
 `$KVP_CACHE_ROOT/engine-identity.env`，因此 `verify-engine-identity.sh` 与
 `test-recovery.sh`（第 8 步）在新终端中无需重复该开关。
 
-启动脚本以生产配方的参数为基线，另加 KV 连接器、缓存身份命名空间挂载、
-`--enable-prompt-tokens-details` 和固定的 `--block-size` —— 这**不是**逐项复制
-（配方的 `KV_PERSIST=1` 分支现已在这四点上与之一致；见
-[配方集成](Recipes-Integration.zh)）。配方补丁会校验校验和，以只读方式挂载。
+引擎就是生产配方（`run-tp4-hotsplit.sh`，带 `KV_PERSIST=1`）：KV 连接器、
+缓存身份命名空间挂载、`--enable-prompt-tokens-details` 和固定的 `--block-size`
+都来自它的 `KV_PERSIST=1` 分支（见[配方集成](Recipes-Integration.zh)）。
+配方补丁会校验校验和，以只读方式挂载。
 
 ## 8. 验证
 

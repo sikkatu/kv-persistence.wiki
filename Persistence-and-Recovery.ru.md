@@ -68,9 +68,6 @@ bash scripts/benchmark.sh after-vllm-restart 3000     # cached_tokens долже
 Примечание: фактическое имя контейнера записано в `live/engine_container` —
 текущий рецепт запускает `mimo-pro-tp4-hotsplit`. Канонический API-ключ —
 `~/.config/kvp/api_key` (`live/api_key` — зеркало для старого инструментария).
-Примечание: фактическое имя контейнера записано в `live/engine_container` —
-текущий рецепт запускает `mimo-pro-tp4-hotsplit`. Канонический API-ключ —
-`~/.config/kvp/api_key` (`live/api_key` — зеркало для старого инструментария).
 
 ## Сценарий B — перезапускаются оба сервиса, данные NVMe сохранены
 

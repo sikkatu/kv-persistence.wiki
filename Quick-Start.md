@@ -6,8 +6,9 @@ One linear path: install → configure → launch → verify. Every command work
 `setup-identity.sh` (step 3) fills and verifies all identity values automatically,
 so there is no manual revision field to paste. The one strongly recommended
 manual setting is `KVP_CACHE_DEVICE` (step 2) so the cache provably sits on the
-intended NVMe device -- without it, verification runs end INCONCLUSIVE rather
-than PASS, but nothing blocks a first run.
+intended NVMe device -- without it the device is auto-detected and works, but a
+run may end INCONCLUSIVE rather than PASS if the detection is ambiguous. Nothing
+blocks a first run.
 
 All commands run on the host with the GPUs (and the NVMe that will hold the cache),
 as the user that runs Docker. Not inside Docker, not on another machine.
@@ -74,10 +75,11 @@ python3 -m venv ~/.venvs/lmcache
 ~/.venvs/lmcache/bin/pip install -r "$REPO/requirements-lmcache.txt"
 ```
 
-Python 3.12 is required to create this venv (the production image's runtime,
-  and what `requirements-lmcache.txt` targets). On Debian/Ubuntu (tested on Debian 12) the system Python
-  is 3.11: install a 3.12 interpreter (e.g. from bookworm-backports or pyenv)
-  and use `python3.12 -m venv ~/.venvs/lmcache` instead. `python3-venv` must be
+**Python 3.12 or newer** creates this venv -- the VERIFIED host runs **3.13.15**
+  (the production image itself ships 3.12; `requirements-lmcache.txt` targets both).
+  On Debian/Ubuntu (tested on Debian 12) the system Python is 3.11: install a newer
+  interpreter (bookworm-backports or pyenv) and use e.g.
+  `python3.13 -m venv ~/.venvs/lmcache` (or `python3.12`). `python3-venv` must be
   installed separately on Debian.
 
 No manual `export PATH=...` needed (round 49): the kv-persistence scripts
@@ -173,22 +175,18 @@ resolves everything by itself:
   no root anywhere (opt out with `KVP_SAME_UID=0` for the root fallback);
 * the codec defaults to **lossless zstd** -- `USE_LOSSLESS_SERDE` is no longer
   needed (opt out with `USE_LOSSLESS_SERDE=0` for byte-exact raw).
-If step 6 used `sudo`, run this with `sudo` too (mode B, root); otherwise both
-services run as your user (mode A). BOTH must see the same UID for the CUDA
-IPC boundary.
-`KVP_SAME_UID=1` (recommended) runs the engine container as YOUR uid:gid --
-no root needed anywhere (the cache service from step 6 then also runs as your
-user). If step 6 used `sudo`, launch with `sudo` too and drop `KVP_SAME_UID`
+`KVP_SAME_UID=1` (the default) runs the engine container as YOUR uid:gid --
+no root anywhere; the cache service runs as the same user. If step 6 was
+started with `sudo`, launch with `sudo` too and drop `KVP_SAME_UID`
 (root mode). BOTH processes must see the same UID for the CUDA IPC boundary.
 If you used `USE_LOSSLESS_SERDE=1` in step 6, pass the SAME switch here (it is
 part of the cache identity); since round 46 the launcher records the effective
 codec in `$KVP_CACHE_ROOT/engine-identity.env`, so `verify-engine-identity.sh`
 and `test-recovery.sh` (step 8) work in a fresh terminal without repeating it.
 
-The launcher is based on the production recipe's argument baseline and adds the
-KV connector, the cache-identity namespace mount, `--enable-prompt-tokens-details`
-and a pinned `--block-size` — it is NOT a byte-for-byte mirror (the recipe's
-`KV_PERSIST=1` branch now matches it on those four points; see
+The engine IS the production recipe (`run-tp4-hotsplit.sh` with `KV_PERSIST=1`):
+the KV connector, the cache-identity namespace mount, `--enable-prompt-tokens-details`
+and the pinned `--block-size` all come from its `KV_PERSIST=1` branch (see
 [Recipes Integration](Recipes-Integration)). Recipe patches are checksum-verified
 and mounted read-only.
 
