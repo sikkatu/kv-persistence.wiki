@@ -103,7 +103,6 @@ A cache failure can never corrupt output: the worst case is recomputation.
 
 * `lmcache server` — background, pid file `KVP_CACHE_ROOT/lmcache-server.pid`.
 * vLLM container — name `mimo-pro-tp4-hotsplit` (the recipe launcher); the actual
-  name is always recorded in `live/engine_container`
-  own container when using the `KV_PERSIST=1` integration.
+  name is always recorded in `live/engine_container`.
 * `kvp-admin` (console script / `python3 -m kvpersist.cli`) — reporting and explicit
   cleanup; never runs automatically.

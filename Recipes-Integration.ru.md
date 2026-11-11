@@ -176,9 +176,9 @@ vLLM — уберите `KV_PERSIST=1` и используйте обычный 
 запущенное). Делегирование пинит `KV_CACHE_DTYPE=bfloat16`; дефолт рецепта
 `auto` резолвится в dtype модели ДО хеширования namespace, поэтому оба делят
 один namespace кэша (подстановка проверена поведенчески в
-`tests/test_engine_delegation.py`). Дефолт остаётся `kv`, пока прогон на
-железе не подтвердит рецептный путь.
-Оба пути выполняют ОДНИ И ТЕ ЖЕ pre-flight-проверки (раунд 77) до загрузки
+`tests/test_engine_delegation.py`). Дефолт — `recipe` с раунда 80 (валидация на железе ПРОЙДЕНА
+2026-11-10).
+Путь движка выполняет pre-flight-проверки (раунд 77) до загрузки
 модели: проба lmcache RPC (`kvpersist.mp_ping`) и тест CUDA IPC-границы
 (`scripts/ipc-test.sh`) — раньше они были встроены только в kv-лаунчер, из-за
 чего делегированный путь грузил 130 шардов (~15 мин) и падал на
@@ -202,7 +202,7 @@ split-brain, когда работающий сервер и инструмен�
 ("Failed to open/create interprocess memory file / remote IPC semaphore
 pool" = EACCES на root-owned `cuda.shm.*` в /dev/shm). Рецептный лаунчер
 теперь запускает движок как `$(id -u):$(id -g)` ПО УМОЛЧАНИЮ
-(`KVP_SAME_UID=1`, тот же контракт, что у kv-лаунчера с раунда 45h/48;
+(`KVP_SAME_UID=1`, тот же контракт с раунда 45h/48;
 отказ -- `KVP_SAME_UID=0`, root-fallback) с HOME/HF/XDG/TRITON-кэшами на
 `/tmp`. Ожидание API в рецептном пути и `test-recovery.sh` теперь fail-fast
 по свежему `Error handling operation` в логе кэш-сервера (причина печатается,

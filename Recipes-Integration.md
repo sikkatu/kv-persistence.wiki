@@ -168,20 +168,20 @@ cache + engine) in one command and picks the engine launcher via `KVP_ENGINE`:
 * the legacy kv launcher (`run-vllm-with-persist.sh`) was DELETED in round 80b;
   `KVP_ENGINE=kv` fails with an honest error. Every shared check lives in `env.sh`.
 
-What both paths share (tested): ONE API key (`~/.config/kvp/api_key`,
+What the stack shares (tested): ONE API key (`~/.config/kvp/api_key`,
 auto-generated on a loopback bind on both paths; never in argv), ONE
 hot-expert budget default (30 GiB), ONE container-name record
 (`live/engine_container`, written at each launch -- `stop-engine.sh` /
 `kvp down|logs|status` stop exactly what was started). The delegation pins
 `KV_CACHE_DTYPE=bfloat16`; the recipe default `auto` resolves to the model
-dtype BEFORE hashing the namespace, so both share one cache namespace (the
+dtype BEFORE hashing the namespace, so the cache namespace is identical (the
 substitution is verified behaviourally in
-`tests/test_engine_delegation.py`). The default stays `kv` until a hardware
-run confirms the recipe path.
-Both paths run the SAME pre-flights (round 77) before the model load: the
+`tests/test_engine_delegation.py`). The default has been `recipe` since round 80
+(hardware validation PASSED 2026-11-10).
+The engine path runs the pre-flights (round 77) before the model load: the
 lmcache RPC probe (`kvpersist.mp_ping`) and the CUDA IPC boundary test
-(`scripts/ipc-test.sh`) -- previously they were wired only into the kv
-launcher, so the delegated path loaded 130 shards (~15 min) and died at
+(`scripts/ipc-test.sh`) -- before round 77 they were wired only into the legacy
+kv launcher, so the delegated path loaded 130 shards (~15 min) and died at
 `register_kv_cache` (`CUDA_ERROR_MAP_FAILED`) with no check before it. A
 failed pre-flight refuses the launch ("nothing was started") and names the
 fix (run the cache server in the container via `KVP_LAUNCH_MODE=docker`, or
@@ -201,7 +201,7 @@ while the cache server runs as your user -- the exact uid mismatch behind
 `CUDA_ERROR_MAP_FAILED` ("Failed to open/create interprocess memory file /
 remote IPC semaphore pool" = EACCES on root-owned `cuda.shm.*` in /dev/shm).
 The recipe launcher now runs the engine as `$(id -u):$(id -g)` by DEFAULT
-(`KVP_SAME_UID=1`, same contract as the kv launcher since round 45h/48; opt
+(`KVP_SAME_UID=1`, same contract since round 45h/48; opt
 out with `KVP_SAME_UID=0` for the root fallback) with HOME/HF/XDG/TRITON
 caches on `/tmp`. The recipe API-wait and `test-recovery.sh` now fail-fast on
 a fresh `Error handling operation` in the cache-server log (root cause

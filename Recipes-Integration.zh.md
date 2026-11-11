@@ -90,7 +90,7 @@ bash ~/kv-persistence/scripts/verify-engine-identity.sh <容器名>
 **必须**在配方侧 `KV_PERSIST_PORT` 设置相同值 —— 否则 vLLM 找不到缓存，连接器会静默重试
 一个死端点。主机同理。默认值一致（`127.0.0.1:5555`）。
 
-## 两条路径，一个缓存 —— 相同与不同
+## 引擎路径（start-all.sh）—— recipe `KV_PERSIST=1` 的保证
 
 Legacy kv 启动器（`run-vllm-with-persist.sh`）已在第 80b 轮删除——现在只有一条
 启动路径（`scripts/start-all.sh` → recipe 启动器 `run-tp4-hotsplit.sh`）。其
@@ -144,7 +144,7 @@ vLLM 启动时服务未运行 —— 移除 `KV_PERSIST=1` 并使用普通配方
 * legacy kv 启动器（`run-vllm-with-persist.sh`）已在第 80b 轮删除；
   `KVP_ENGINE=kv` 诚实地报错退出。所有共享检查都在 `env.sh` 中。
 
-两条路径共享（已测试）：一个 API 密钥（`~/.config/kvp/api_key`，两条路径在
+技术栈共享（已测试）：一个 API 密钥（`~/.config/kvp/api_key`，两条路径在
 loopback 绑定下自动生成；绝不进 argv）、一个热专家预算默认值（30 GiB）、
 一条容器名记录（每次启动都写 `live/engine_container`——`stop-engine.sh` /
 `kvp down|logs|status` 停止的正是已启动的容器）。委托固定
@@ -152,7 +152,7 @@ loopback 绑定下自动生成；绝不进 argv）、一个热专家预算默认
 模型 dtype，因此两者共享一个缓存 namespace（该替换在
 `tests/test_engine_delegation.py` 中经行为验证）。默认保持 `kv`，直到硬件
 运行确认 recipe 路径。
-两条路径在模型加载前运行相同的预检（第 77 轮）：lmcache RPC 探测
+引擎路径在模型加载前运行预检（第 77 轮）：lmcache RPC 探测
 （`kvpersist.mp_ping`）和 CUDA IPC 边界测试（`scripts/ipc-test.sh`）——此前
 它们只接在 kv 启动器里，委派路径会加载 130 个分片（约 15 分钟）后死在
 `register_kv_cache`（`CUDA_ERROR_MAP_FAILED`），加载前没有任何检查。预检失败

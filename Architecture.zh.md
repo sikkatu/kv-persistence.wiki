@@ -100,7 +100,6 @@ L2 持久层：nixl_store_dynamic / POSIX → NVMe（KVP_CACHE_ROOT）
 
 * `lmcache 服务` —— 后台运行，pid 文件 `KVP_CACHE_ROOT/lmcache-server.pid`。
 * vLLM 容器 —— 名为 `mimo-pro-tp4-hotsplit`（recipe 启动器）；实际名称
-  始终记录在 `live/engine_container` 中
-  `KV_PERSIST=1` 集成时配方自身的容器。
+  始终记录在 `live/engine_container` 中。
 * `kvp-admin`（控制台命令 / `python3 -m kvpersist.cli`）—— 报告与显式清理；
   绝不会自动运行。

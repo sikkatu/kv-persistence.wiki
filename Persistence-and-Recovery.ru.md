@@ -61,13 +61,16 @@ bash scripts/test-recovery.sh
 bash scripts/benchmark.sh cold 3000
 # перезапуск только vLLM, ожидание повторной готовности API
 docker restart mimo-pro-tp4-hotsplit
+until curl -fsS --max-time 3 -H "Authorization: Bearer $(head -n1 live/api_key | tr -d '[:space:]')" http://127.0.0.1:30007/v1/models >/dev/null 2>&1; do sleep 10; done
+bash scripts/benchmark.sh after-vllm-restart 3000     # cached_tokens должен быть > 0
+```
 
 Примечание: фактическое имя контейнера записано в `live/engine_container` —
 текущий рецепт запускает `mimo-pro-tp4-hotsplit`. Канонический API-ключ —
 `~/.config/kvp/api_key` (`live/api_key` — зеркало для старого инструментария).
-until curl -fsS --max-time 3 -H "Authorization: Bearer $(head -n1 live/api_key | tr -d '[:space:]')" http://127.0.0.1:30007/v1/models >/dev/null 2>&1; do sleep 10; done
-bash scripts/benchmark.sh after-vllm-restart 3000     # cached_tokens должен быть > 0
-```
+Примечание: фактическое имя контейнера записано в `live/engine_container` —
+текущий рецепт запускает `mimo-pro-tp4-hotsplit`. Канонический API-ключ —
+`~/.config/kvp/api_key` (`live/api_key` — зеркало для старого инструментария).
 
 ## Сценарий B — перезапускаются оба сервиса, данные NVMe сохранены
 

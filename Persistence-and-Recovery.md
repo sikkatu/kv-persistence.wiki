@@ -62,13 +62,16 @@ Manual equivalent:
 bash scripts/benchmark.sh cold 3000
 # restart vLLM only, wait for the API to answer again
 docker restart mimo-pro-tp4-hotsplit
+until curl -fsS --max-time 3 -H "Authorization: Bearer $(head -n1 live/api_key | tr -d '[:space:]')" http://127.0.0.1:30007/v1/models >/dev/null 2>&1; do sleep 10; done
+bash scripts/benchmark.sh after-vllm-restart 3000     # cached_tokens must be > 0
+```
 
 Note: the actual container name is recorded in `live/engine_container` —
 the current recipe runs `mimo-pro-tp4-hotsplit`. The canonical API key is
 `~/.config/kvp/api_key` (`live/api_key` is a mirror for older tooling).
-until curl -fsS --max-time 3 -H "Authorization: Bearer $(head -n1 live/api_key | tr -d '[:space:]')" http://127.0.0.1:30007/v1/models >/dev/null 2>&1; do sleep 10; done
-bash scripts/benchmark.sh after-vllm-restart 3000     # cached_tokens must be > 0
-```
+Note: the actual container name is recorded in `live/engine_container` —
+the current recipe runs `mimo-pro-tp4-hotsplit`. The canonical API key is
+`~/.config/kvp/api_key` (`live/api_key` is a mirror for older tooling).
 
 ## Scenario B — both services restart, NVMe data kept
 

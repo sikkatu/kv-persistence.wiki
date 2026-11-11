@@ -105,7 +105,6 @@ NVMe — до всяких GDS.
 
 * `lmcache-сервер` — в фоне, pid-файл `KVP_CACHE_ROOT/lmcache-server.pid`.
 * Контейнер vLLM — имя `mimo-pro-tp4-hotsplit` (рецептный лаунчер); фактическое
-  имя всегда записано в `live/engine_container`
-  контейнер рецепта при интеграции `KV_PERSIST=1`.
+  имя всегда записано в `live/engine_container`.
 * `kvp-admin` (консольная команда / `python3 -m kvpersist.cli`) — отчёты и явная
   очистка; никогда не запускается автоматически.
