@@ -43,7 +43,7 @@ Chat client → vLLM (TP4) → LMCacheMPConnector → lmcache server (separate p
 
 ## Status
 
-Implementation complete, offline tests green (143 unit tests + 34 more offline integration/config tests = 160 passed, 2 skipped; 177 collected total — plus 302 passed of 307 collected in the sikkatu/recipes repo). Acceptance hardware
+Implementation complete, offline tests green (411 tests collected — 391 passed, 20 skipped: the 20 skipped need the hardware stand or the live cache and are run by the operator; plus 389 passed of 394 collected in the sikkatu/recipes repo). Acceptance hardware
 runs on 4× RTX PRO 6000 with MiMo-V2.6-Pro are scripted in
 `scripts/test-recovery.sh` / `scripts/benchmark.sh` and are run by the operator.
 Unverified capabilities are labelled honestly — untested things are never claimed
