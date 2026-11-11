@@ -138,7 +138,7 @@ stored chunks a safe MISS.
 
 ## 7. Launch vLLM with the cache
 
-Preconditions for this step (all three required):
+Preconditions for this step:
 
 1. **The production recipe must be on disk** at the default location the
    launcher expects (or point `RECIPE_DIR` at it):
@@ -148,7 +148,7 @@ Preconditions for this step (all three required):
    The launcher reads `tp4.env.example` only to reuse the recipe's pinned
    `IMAGE` digest and its checksum-verified `patches/` (mounted read-only); the
    recipe itself is never modified.
-2. **`API_KEY` is auto-generated.** On the default loopback bind
+2. **`API_KEY` (required only for non-loopback).** On the default loopback bind
    (`BIND=127.0.0.1`) the launcher generates the key on first start and
    saves it to the canonical `$HOME/.config/kvp/api_key` (mode 600;
    `live/api_key` is a mirror for older tooling) -- nothing to do by hand. For a

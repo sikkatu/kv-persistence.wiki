@@ -134,7 +134,7 @@ vLLM 启动时服务未运行 —— 移除 `KV_PERSIST=1` 并使用普通配方
 三者接受相同的 KV-PERSIST 参数（专用启动器从 kv-persistence 自身的配置读取）。
 使用你今天运行的那个。
 
-## 一条命令，两条引擎路径（KVP_ENGINE）
+## 一条命令，一条引擎路径（start-all.sh）
 `kv-persistence/scripts/start-all.sh` 一条命令启动整个栈（监控 + 缓存 +
 引擎），并通过 `KVP_ENGINE` 选择引擎启动器：
 
@@ -144,7 +144,7 @@ vLLM 启动时服务未运行 —— 移除 `KV_PERSIST=1` 并使用普通配方
 * legacy kv 启动器（`run-vllm-with-persist.sh`）已在第 80b 轮删除；
   `KVP_ENGINE=kv` 诚实地报错退出。所有共享检查都在 `env.sh` 中。
 
-技术栈共享（已测试）：一个 API 密钥（`~/.config/kvp/api_key`，两条路径在
+技术栈共享（已测试）：一个 API 密钥（`~/.config/kvp/api_key`，技术栈在
 loopback 绑定下自动生成；绝不进 argv）、一个热专家预算默认值（30 GiB）、
 一条容器名记录（每次启动都写 `live/engine_container`——`stop-engine.sh` /
 `kvp down|logs|status` 停止的正是已启动的容器）。委托固定

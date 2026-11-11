@@ -157,9 +157,9 @@ relaunch) — never leave vLLM retrying a dead connector in production.
 All three accept the same KV-PERSIST knobs (the engine launcher reads them
 from kv-persistence's own config instead). Use whichever you run today.
 
-## One command, two engine paths (KVP_ENGINE)
+## One command, one engine path (start-all.sh)
 `kv-persistence/scripts/start-all.sh` runs the WHOLE stack (observability +
-cache + engine) in one command and picks the engine launcher via `KVP_ENGINE`:
+cache + engine) in one command. The engine is this recipe's `run-tp4-hotsplit.sh` with `KV_PERSIST=1` (the only engine path since round 80):
 
 * `KVP_ENGINE=recipe` (DEFAULT since round 80 -- hardware validation
   PASSED 2026-11-10: same-UID engine, both recovery scenarios PASS with
@@ -169,7 +169,7 @@ cache + engine) in one command and picks the engine launcher via `KVP_ENGINE`:
   `KVP_ENGINE=kv` fails with an honest error. Every shared check lives in `env.sh`.
 
 What the stack shares (tested): ONE API key (`~/.config/kvp/api_key`,
-auto-generated on a loopback bind on both paths; never in argv), ONE
+auto-generated on a loopback bind; never in argv), ONE
 hot-expert budget default (30 GiB), ONE container-name record
 (`live/engine_container`, written at each launch -- `stop-engine.sh` /
 `kvp down|logs|status` stop exactly what was started). The delegation pins
