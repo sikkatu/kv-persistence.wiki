@@ -4,9 +4,10 @@
 
 一条直线路径：安装 → 配置 → 启动 → 验证。所有命令都可以直接复制执行；
 `setup-identity.sh`（步骤 3）会自动填写并核验全部身份字段，不需要手动粘贴
-模型版本号。唯一强烈建议手工设置的是 `KVP_CACHE_DEVICE`（步骤 2），确保缓存
-确实落在目标 NVMe 上：不设置它验证会以 INCONCLUSIVE 收尾而非 PASS，但首次
-运行不受阻碍。
+模型版本号。唯一需要提前知道的设置是 `KVP_CACHE_DEVICE`（在步骤 2 中设置，步骤 8 中验证）：
+设置它可确保缓存确实落在目标 NVMe 上。不设置时设备会自动探测、同样可以
+工作，但若探测不唯一，验证会以 INCONCLUSIVE 收尾而非 PASS。需要保证 PASS
+时请在 `cache.env.local` 中设置它；首次运行不受任何阻碍。
 
 所有命令在带 GPU（以及存放缓存的 NVMe）的主机上、以运行 Docker 的用户身份执行。
 不在 Docker 内，不在其他机器上。下面的 `REPO` 是克隆目录 —— 命令中明确写出，
@@ -38,6 +39,8 @@ cp "$REPO/configs/generic/cache.env" "$REPO/configs/generic/cache.env.local"
 副本中的 `KVP_CACHE_ROOT`（默认 `/var/lib/kv-persistence/l2`）是缓存的 NVMe
 路径。若 NVMe 就在该位置，保持默认；否则将这一行改为 NVMe 路径。
 `KVP_CACHE_BUDGET_GB`（默认 1500）是硬性预算。
+这里还可以设置 `KVP_CACHE_DEVICE` —— 步骤 8 的验证所对照的物理 NVMe
+设备名；即使自动探测不唯一，设置它也能保证 PASS 可达。
 
 ## 3. 固定模型身份
 
@@ -143,8 +146,10 @@ MISS。
    ```bash
    export API_KEY="$(openssl rand -hex 24)"    # 记下来
    ```
-3. `MODEL_DIR` 必须指向与步骤 3 相同的本地模型目录 —— 这里构建的身份与那里的
-   权重必须一致。
+3. `MODEL_DIR` —— 通常无需设置：它会从步骤 3 创建的目录自动解析
+   （首次启动后复用 `live/model_dir`），因此这里加载的权重与那里的身份
+   一致。仅当您移动模型时才需要手动设置 `MODEL_DIR`；此时它仍必须指向
+   与步骤 3 相同的目录。
 
 ```bash
 cd "$REPO"

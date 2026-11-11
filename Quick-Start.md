@@ -4,11 +4,11 @@
 
 One linear path: install → configure → launch → verify. Every command works as-is;
 `setup-identity.sh` (step 3) fills and verifies all identity values automatically,
-so there is no manual revision field to paste. The one strongly recommended
-manual setting is `KVP_CACHE_DEVICE` (step 2) so the cache provably sits on the
+so there is no manual revision field to paste. The one setting worth knowing
+about is `KVP_CACHE_DEVICE` (set it in step 2) so the cache provably sits on the
 intended NVMe device -- without it the device is auto-detected and works, but a
-run may end INCONCLUSIVE rather than PASS if the detection is ambiguous. Nothing
-blocks a first run.
+run may end INCONCLUSIVE rather than PASS if the detection is ambiguous. Set it
+in `cache.env.local` when you want a guaranteed PASS; nothing blocks a first run.
 
 All commands run on the host with the GPUs (and the NVMe that will hold the cache),
 as the user that runs Docker. Not inside Docker, not on another machine.
@@ -42,6 +42,9 @@ cp "$REPO/configs/generic/cache.env" "$REPO/configs/generic/cache.env.local"
 `KVP_CACHE_ROOT` in the copy (default `/var/lib/kv-persistence/l2`) is the NVMe
 path for the cache. Keep it unless your NVMe lives elsewhere; then edit that one
 line to the NVMe path. `KVP_CACHE_BUDGET_GB` (default 1500) is the hard budget.
+Optionally set `KVP_CACHE_DEVICE` here too: it names the physical NVMe device
+the step-8 verification checks against, so PASS is achievable even when the
+device auto-detection would be ambiguous.
 
 ## 3. Pin the model identity
 
@@ -158,8 +161,11 @@ Preconditions for this step:
    ```bash
    export API_KEY="$(openssl rand -hex 24)"    # write it down
    ```
-3. `MODEL_DIR` must point at the SAME local model directory used in step 3 —
-   the identity built there and the weights loaded here must match.
+3. `MODEL_DIR` -- usually nothing to do: it is resolved automatically from
+   the directory created in step 3 (`live/model_dir` is reused after the first
+   launch), so the identity built there and the weights loaded here match. Set
+   `MODEL_DIR` yourself only if you move the model; it must then still point at
+   the same directory used in step 3.
 
 ```bash
 cd "$REPO"
