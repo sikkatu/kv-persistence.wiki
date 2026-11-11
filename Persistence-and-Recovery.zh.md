@@ -57,7 +57,11 @@ bash scripts/test-recovery.sh
 # 预热
 bash scripts/benchmark.sh cold 3000
 # 仅重启 vLLM，等待 API 恢复应答
-docker restart mimo-pro-tp4-kvp
+docker restart mimo-pro-tp4-hotsplit
+
+注意：实际容器名称记录在 `live/engine_container` 中——
+当前配方运行 `mimo-pro-tp4-hotsplit`。规范 API 密钥是
+`~/.config/kvp/api_key`（`live/api_key` 是兼容镜像）。
 until curl -fsS --max-time 3 -H "Authorization: Bearer $(head -n1 live/api_key | tr -d '[:space:]')" http://127.0.0.1:30007/v1/models >/dev/null 2>&1; do sleep 10; done
 bash scripts/benchmark.sh after-vllm-restart 3000     # cached_tokens 必须 > 0
 ```

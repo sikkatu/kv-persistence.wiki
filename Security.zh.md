@@ -14,7 +14,7 @@
 | 文件系统权限 | `KVP_CACHE_ROOT` 以 `chmod 700` 创建；任何脚本都不会放宽。systemd 包装脚本（`systemd/kvp-lmcache-server`）**在启动时强制执行 0700，否则拒绝运行** —— 仅靠 `StateDirectory=` 会创建出 `0755` 的目录，可被所有人读取的缓存根目录直接违反威胁模型（KV 数据等同于聊天文本）。 |
 | 管理端点 | lmcache HTTP 前端仅绑定 `127.0.0.1`；不要置于无认证的反向代理之后 |
 | 缓存请求端口 | ZMQ，`127.0.0.1:5555`（回环） |
-| 凭证 | 绝不存在仓库或缓存配置中；vLLM API 密钥存于配方自身的 `live/api_key`（chmod 600，在 .gitignore 中） |
+| 凭证 | 绝不存在仓库或缓存配置中；vLLM API 密钥存于规范路径 `$HOME/.config/kvp/api_key`（chmod 600；`live/api_key` 是镜像） |
 | 日志记录 | 脚本和管理 CLI 只记录键、大小和计数 —— 绝不记录提示词文本或请求头 |
 | 命名空间隔离 | 不兼容的部署无法读取彼此的 KV 数据 |
 | 删除安全 | `purge` 拒绝 `KVP_CACHE_ROOT` 以外的路径（退出码 2），且需要 `--yes`。缓存布局是**扁平的**：`*.bin` 文件直接位于根目录下（命名空间即文件名前缀），另有遗留的 `kvp-*` 目录（如有）。按**精确**命名空间名定点清理（`purge --namespace=NAME --yes`），批量用 `purge --all --yes`，崩溃残余用 `purge --tmp --yes`（不触碰真实缓存文件和进行中的写入） |

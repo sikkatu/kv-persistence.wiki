@@ -107,7 +107,9 @@ bash ~/kv-persistence/scripts/verify-engine-identity.sh <имя-контейне
 
 ## Два пути, один кэш — что совпадает и что различается
 
-`kv-persistence/scripts/run-vllm-with-persist.sh` (специализированный лаунчер) и
+Legacy kv-лаунчер (`run-vllm-with-persist.sh`) удалён в раунде 80b — сейчас один
+путь запуска (`scripts/start-all.sh` → рецептный лаунчер `run-tp4-hotsplit.sh`).
+Его ветка `KV_PERSIST=1` и
 ветка `KV_PERSIST=1` рецепта теперь согласованы по всему, что определяет
 совместимость кэша:
 
@@ -149,7 +151,7 @@ vLLM — уберите `KV_PERSIST=1` и используйте обычный 
 |---|---|
 | `run-tp4-uva.sh` | UVA-базлайн (проверенный рабочий путь рецепта) |
 | `run-tp4-hotsplit.sh` | разделение горячих/холодных экспертов (динамический/статический режимы) |
-| `kv-persistence/scripts/run-vllm-with-persist.sh` | когда нужен автоматический гейт идентичности и полный инструментарий kv-persistence (preflight, benchmark, test-recovery) |
+| `scripts/start-all.sh` (единственный путь запуска) | когда нужен автоматический гейт идентичности и полный инструментарий kv-persistence (preflight, benchmark, test-recovery) |
 
 Все три принимают одни и те же ручки KV-PERSIST (специализированный лаунчер
 читает их из собственного конфига kv-persistence). Используйте тот, который
@@ -235,7 +237,7 @@ NUMA не пробрасывается), NUMA-привязке нужна явн
 `KV_PERSIST_BLOCK_SIZE` доходит и до CLI, и до `--block-size`, а префикс
 model_name стабилен между лаунчерами (`mimo-pro/<hash>` на обоих путях). В
 kv-persistence дополнительно есть `tests/unit/test_launcher_namespace_coherence.py`,
-который исполняет реальную строку дефолтного выражения `run-vllm-with-persist.sh`
+который исполняет реальную строку дефолтного выражения лаунчера
 — регрессия к `basename $MODEL_DIR` валит тест.
 
 ## Чего в рецепте НЕТ

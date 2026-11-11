@@ -63,7 +63,7 @@
 | `LMCACHE_EVICTION_TRIGGER_WATERMARK` | `0.9` | L2 软阈值 |
 | `LMCACHE_EVICTION_RATIO` | `0.1` | 每周期回收量 |
 | `LMCACHE_L2_SERDE` | `none` | L2 编解码，**仅无损**：`none` = 逐字节精确的原始 KV；`zstd` / `lz4` = 无损压缩（估算 1.1–1.4x）。有损编解码（fp8 / turboquant / lbq）在启动时被拒绝。编解码属于缓存身份命名空间的一部分。 |
-| `LMCACHE_LOG_LEVEL` | `DEBUG` | 缓存服务日志级别。硬件验收（`scripts/test-recovery.sh`）**需要** `DEBUG`：在固定的 LMCache 0.5.3 中，L2 store/load 证据日志行（`L2 store completed: adapter N, N succeeded`、`L2 prefetch load completed: request N, N loaded`、`Prefetch request completed (L1+L2)`）只在 DEBUG 级别输出——否则验收正则找不到匹配，运行结果只能是 INCONCLUSIVE。不跑验收时可用 `INFO` 减小日志。 |
+| `LMCACHE_LOG_LEVEL` | `DEBUG` | 缓存服务日志级别。硬件验收（`scripts/test-recovery.sh`）**需要** `DEBUG`：在固定的 LMCache 0.5.6 中，L2 store/load 证据日志行（`L2 store completed: adapter N, N succeeded`、`L2 prefetch load completed: request N, N loaded`、`Prefetch request completed (L1+L2)`）只在 DEBUG 级别输出——否则验收正则找不到匹配，运行结果只能是 INCONCLUSIVE。不跑验收时可用 `INFO` 减小日志。 |
 | `KVP_L2_COMPRESS_LEVEL` | `3` | zstd 级别（1–19，lz4 忽略此值） |
 | `USE_LOSSLESS_SERDE` | *（未设置）* | 操作开关：`1`/`zstd` = zstd，`lz4` = lz4，`0`/空 = 保持 `LMCACHE_L2_SERDE`。仅在 `LMCACHE_L2_SERDE` 未导出时生效（env 优先）。 |
 | `KVP_OTLP_ENDPOINT` | *（未设置）* | 缓存推送指标的 OTLP gRPC 端点（如 `http://localhost:4320`）。遥测默认关闭。 |

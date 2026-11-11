@@ -92,7 +92,9 @@ bash ~/kv-persistence/scripts/verify-engine-identity.sh <容器名>
 
 ## 两条路径，一个缓存 —— 相同与不同
 
-`kv-persistence/scripts/run-vllm-with-persist.sh`（专用启动器）和配方的
+Legacy kv 启动器（`run-vllm-with-persist.sh`）已在第 80b 轮删除——现在只有一条
+启动路径（`scripts/start-all.sh` → recipe 启动器 `run-tp4-hotsplit.sh`）。其
+`KV_PERSIST=1` 分支和
 `KV_PERSIST=1` 分支现在在所有决定缓存兼容性的地方保持一致：
 
 | 参数 | kv-persistence 启动器 | 配方 `KV_PERSIST=1` | 配方普通运行 |
@@ -127,7 +129,7 @@ vLLM 启动时服务未运行 —— 移除 `KV_PERSIST=1` 并使用普通配方
 |---|---|
 | `run-tp4-uva.sh` | UVA 基线（已验证的配方路径） |
 | `run-tp4-hotsplit.sh` | 热/冷专家分离（动态/静态模式） |
-| `kv-persistence/scripts/run-vllm-with-persist.sh` | 需要自动身份门禁和完整 kv-persistence 工具链（preflight、benchmark、test-recovery）时 |
+| `scripts/start-all.sh`（唯一启动路径） | 需要自动身份门禁和完整 kv-persistence 工具链（preflight、benchmark、test-recovery）时 |
 
 三者接受相同的 KV-PERSIST 参数（专用启动器从 kv-persistence 自身的配置读取）。
 使用你今天运行的那个。
@@ -199,7 +201,7 @@ CLI 失败以真实错误中止启动（无静默 fallback）、`KV_PERSIST_NAME
 到达 CLI 与 `--block-size`、model_name 前缀在两个启动器间稳定（两条路径都是
 `mimo-pro/<hash>`）。kv-persistence 另有
 `tests/unit/test_launcher_namespace_coherence.py`，执行
-`run-vllm-with-persist.sh` 的真实默认值表达式 —— 回退到 `basename $MODEL_DIR`
+启动器的真实默认值表达式 —— 回退到 `basename $MODEL_DIR`
 会让测试失败。
 
 ## 配方中没有的东西

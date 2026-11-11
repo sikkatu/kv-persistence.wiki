@@ -102,13 +102,15 @@ KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 No manual copying is needed here: `setup-identity.sh` (step 3) already wrote
 the digest; the command above simply confirms it matches the model dir.
 
-## 6. Start monitoring, then the persistent cache service
+## 6. Start the background services (monitoring + cache)
 
 ```bash
-bash "$REPO/scripts/start-all.sh"            # ONE command (round 56): monitoring + cache + engine
-# Grafana -> http://localhost:3000 (anonymous Admin, no login)
-# step-by-step alternative: start-observability.sh -> start-cache.sh -> start-all.sh
+bash "$REPO/scripts/start-observability.sh"   # Grafana -> http://localhost:3000 (anonymous Admin)
+bash "$REPO/scripts/start-cache.sh"           # the persistent cache service
 ```
+
+Or simply run `start-all.sh` once in step 7 -- it starts these two if they are
+not running yet (and skips them when they are).
 
 The monitoring stack comes FIRST: the cache auto-detects the OTel collector
 and starts pushing metrics -- no `USE_OBSERVABILITY` flag needed. All stack

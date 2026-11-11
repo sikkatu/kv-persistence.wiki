@@ -7,7 +7,7 @@ First, look at three things:
 ```bash
 bash scripts/budget-report.sh status        # usage, namespaces, disk free
 tail -n 100 "$KVP_CACHE_ROOT/lmcache-server.log"   # cache service
-docker logs --tail 100 mimo-pro-tp4-kvp     # engine (kv-persistence launcher)
+docker logs --tail 100 mimo-pro-tp4-hotsplit  # engine (the actual name is in live/engine_container)
 ```
 
 (`KVP_CACHE_ROOT` comes from `configs/generic/cache.env.local`.)
@@ -35,8 +35,8 @@ If that works, adapt `scripts/start-cache.sh`'s `lmcache server` line to run ins
 
 ## The cache service starts but vLLM cannot connect
 
-1. Start order: `start-cache.sh` BEFORE the vLLM launcher
-   (`run-vllm-with-persist.sh` refuses otherwise).
+1. Start order: `start-cache.sh` BEFORE the engine (or just use `bash scripts/start-all.sh`, which orders them)
+   (the launch refuses otherwise).
 2. Inspect the service log's error line; both processes use the same host network —
    do not move the request port without updating both sides.
 3. With the recipe integration (`KV_PERSIST=1`): the launcher prints

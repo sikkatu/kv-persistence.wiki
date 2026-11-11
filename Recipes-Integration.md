@@ -106,28 +106,27 @@ set the same value in `KV_PERSIST_PORT` on the recipe side — otherwise vLLM
 cannot reach the cache and the connector silently retries a dead endpoint. Same
 for the host. Defaults match (`127.0.0.1:5555`).
 
-## Two paths, one cache — what matches and what differs
+## The engine path (start-all.sh) — what the recipe's `KV_PERSIST=1` guarantees
 
-`kv-persistence/scripts/run-vllm-with-persist.sh` (the specialized launcher) and
-the recipe's `KV_PERSIST=1` branch now agree on everything that determines cache
-compatibility:
+The legacy kv launcher (`run-vllm-with-persist.sh`) was DELETED in round 80b —
+there is ONE engine path now (`scripts/start-all.sh` -> the recipe launcher
+`run-tp4-hotsplit.sh`). Its `KV_PERSIST=1` branch carries everything that
+determines cache compatibility:
 
-| Parameter | kv-persistence launcher | recipe `KV_PERSIST=1` | plain recipe run |
-|---|---|---|---|
-| `--model` | `/models/<namespace>` | `/models/<namespace>` | `/model` or `MODEL_ID` |
-| `--kv-transfer-config` | yes (LMCacheMPConnector) | yes (same JSON) | no |
-| `--enable-prompt-tokens-details` | yes | yes | no |
-| `--block-size` | 16 (pinned) | 16 (pinned via `KV_PERSIST_BLOCK_SIZE`) | not passed (engine default) |
-| `MAX_NUM_SEQS` | 2 | 2 | 2 (env; user-verified: no speed loss, more convenient default) |
-| `KV_CACHE_DTYPE` | `auto` (resolves to model dtype) | `auto` (resolves to model dtype) | `auto` (env) |
-| `MAX_MODEL_LEN` | 1048576 | 1048576 | 1048576 (env) |
-| identity gate | automatic (refuses on mismatch) | manual reminder | none |
-The specialized launcher additionally runs the identity gate automatically and
-REFUSES to attach the cache on mismatch; the recipe branch reminds you to run it
-manually. **A value difference in any identity field (dtype string included) is
-a SAFE cache miss** — the namespace hash changes, so the two paths simply stop
-sharing cached blocks. They never read wrong KV; they just stop reusing. If you
-want reuse between both paths, keep the values identical.
+| Parameter | recipe `KV_PERSIST=1` (via start-all.sh) | plain recipe run |
+|---|---|---|
+| `--model` | `/models/<namespace>` | `/model` or `MODEL_ID` |
+| `--kv-transfer-config` | yes (LMCacheMPConnector) | no |
+| `--enable-prompt-tokens-details` | yes | no |
+| `--block-size` | 16 (pinned via `KV_PERSIST_BLOCK_SIZE`) | not passed (engine default) |
+| `MAX_NUM_SEQS` | 2 | 2 (env; user-verified: no speed loss, more convenient default) |
+| `KV_CACHE_DTYPE` | `auto` (resolves to model dtype) | `auto` (env) |
+| `MAX_MODEL_LEN` | 1048576 | 1048576 (env) |
+| identity gate | automatic (refuses on mismatch) | none |
+The engine path runs the identity gate automatically and REFUSES to attach the
+cache on mismatch. **A value difference in any identity field (dtype string
+included) is a SAFE cache miss** — the namespace hash changes and cached blocks
+stop being shared. It never reads wrong KV; it just stops reusing.
 
 **Note on `KV_PERSIST_NAMESPACE` override**: if you set `KV_PERSIST_NAMESPACE`
 explicitly (skipping the derived namespace), YOU own the isolation guarantee —
@@ -153,9 +152,9 @@ relaunch) — never leave vLLM retrying a dead connector in production.
 |---|---|
 | `run-tp4-uva.sh` | UVA baseline (verified working recipe path) |
 | `run-tp4-hotsplit.sh` | hot/cold expert split (dynamic/static modes) |
-| `kv-persistence/scripts/run-vllm-with-persist.sh` | when you want the identity gate enforced automatically and the full kv-persistence tooling (preflight, benchmark, test-recovery) |
+| `scripts/start-all.sh` (the ONE launch path) | when you want the identity gate enforced automatically and the full kv-persistence tooling (preflight, benchmark, test-recovery) |
 
-All three accept the same KV-PERSIST knobs (the specialized launcher reads them
+All three accept the same KV-PERSIST knobs (the engine launcher reads them
 from kv-persistence's own config instead). Use whichever you run today.
 
 ## One command, two engine paths (KVP_ENGINE)
@@ -238,7 +237,7 @@ silent fallback), `KV_PERSIST_NAMESPACE` override is honoured, the plain
 CLI and `--block-size`, and the model-name prefix is stable across launchers
 (`mimo-pro/<hash>` on both paths). kv-persistence additionally has
 `tests/unit/test_launcher_namespace_coherence.py`, which executes the real
-default-expression line of `run-vllm-with-persist.sh` — a regression to
+default-expression line of the engine launcher — a regression to
 `basename $MODEL_DIR` fails the test.
 
 ## What is NOT in the recipe

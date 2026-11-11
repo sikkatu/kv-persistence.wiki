@@ -79,7 +79,7 @@ automatically (see [Storage & Eviction](Storage-and-Eviction)).
 | Retention ranking | `implementation/kvpersist/retention.py` | no |
 | lmcache server + L2 adapter | `configs/generic/*` | no |
 | Identity pins & geometry | `configs/<model>/identity.env` | yes |
-| vLLM launcher | `scripts/run-vllm-with-persist.sh` | yes |
+| vLLM engine | recipe `run-tp4-hotsplit.sh` via `scripts/start-all.sh` (the legacy kv launcher was deleted in round 80b) | yes |
 
 "Model-agnostic" means the mechanism supports multiple deployments — NOT that their
 KV data is interchangeable. Different models never share KV blocks.
@@ -90,7 +90,7 @@ KV data is interchangeable. Different models never share KV blocks.
 |---|---|
 | cache miss / partial hit | recompute only the missing part |
 | incompatible entry | unreachable by namespace ⇒ miss |
-| corrupt / incomplete file | lookup falls through ⇒ recompute; output never wrong |
+| corrupt / incomplete file | lookup falls through -> recompute; output never wrong (atomic rename protects against partial writes on clean shutdown; a sudden power loss is the residual risk the per-frame CRC32 detects -> reported as a miss) |
 | interrupted write | atomic rename ⇒ reader sees old or new file, never partial |
 | interrupted eviction | same atomicity; missing files are plain misses |
 | disk full / budget hit | stores rejected; serving continues without cache writes |
@@ -102,7 +102,8 @@ A cache failure can never corrupt output: the worst case is recomputation.
 ## Process layout
 
 * `lmcache server` — background, pid file `KVP_CACHE_ROOT/lmcache-server.pid`.
-* vLLM container — name `mimo-pro-tp4-kvp` (kv-persistence launcher) or the recipe's
+* vLLM container — name `mimo-pro-tp4-hotsplit` (the recipe launcher); the actual
+  name is always recorded in `live/engine_container`
   own container when using the `KV_PERSIST=1` integration.
 * `kvp-admin` (console script / `python3 -m kvpersist.cli`) — reporting and explicit
   cleanup; never runs automatically.

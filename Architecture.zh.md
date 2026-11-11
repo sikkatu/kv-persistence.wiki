@@ -76,7 +76,7 @@ L2 持久层：nixl_store_dynamic / POSIX → NVMe（KVP_CACHE_ROOT）
 | 保留排序 | `implementation/kvpersist/retention.py` | 否 |
 | lmcache 服务 + L2 适配器 | `configs/generic/*` | 否 |
 | 身份与几何配置 | `configs/<model>/identity.env` | 是 |
-| vLLM 启动器 | `scripts/run-vllm-with-persist.sh` | 是 |
+| vLLM 引擎 | recipe 的 `run-tp4-hotsplit.sh`，通过 `scripts/start-all.sh`（legacy kv 启动器已在第 80b 轮删除） | 是 |
 
 「模型无关」指机制支持多套部署 —— 并非它们的 KV 数据可以互换。
 不同模型绝不共享 KV 块。
@@ -87,7 +87,7 @@ L2 持久层：nixl_store_dynamic / POSIX → NVMe（KVP_CACHE_ROOT）
 |---|---|
 | 未命中 / 部分命中 | 只重新计算缺失部分 |
 | 不兼容条目 | 按命名空间不可达 ⇒ 未命中 |
-| 损坏 / 未写完的文件 | 查找绕过 ⇒ 重新计算；输出绝不会错 |
+| 损坏 / 未写完的文件 | 查找绕过 ⇒ 重新计算；输出绝不会错（原子重命名防止正常关闭时的半写；突然断电是残留风险，每帧 CRC32 会检出并标记为未命中） |
 | 写入中断 | 原子重命名 ⇒ 读者只看到旧文件或新文件 |
 | 淘汰中断 | 同样的原子性；文件缺失只是普通未命中 |
 | 磁盘满 / 预算用尽 | 拒绝写入；服务继续，只是不再缓存 |
@@ -99,7 +99,8 @@ L2 持久层：nixl_store_dynamic / POSIX → NVMe（KVP_CACHE_ROOT）
 ## 进程布局
 
 * `lmcache 服务` —— 后台运行，pid 文件 `KVP_CACHE_ROOT/lmcache-server.pid`。
-* vLLM 容器 —— 名为 `mimo-pro-tp4-kvp`（kv-persistence 启动器），或使用
+* vLLM 容器 —— 名为 `mimo-pro-tp4-hotsplit`（recipe 启动器）；实际名称
+  始终记录在 `live/engine_container` 中
   `KV_PERSIST=1` 集成时配方自身的容器。
 * `kvp-admin`（控制台命令 / `python3 -m kvpersist.cli`）—— 报告与显式清理；
   绝不会自动运行。

@@ -105,13 +105,15 @@ KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 Ручного копирования здесь не требуется: `setup-identity.sh` (шаг 3) уже
 записал digest; команда выше лишь подтверждает совпадение с каталогом модели.
 
-## 6. Запуск мониторинга, затем сервиса постоянного кэша
+## 6. Запуск фоновых сервисов (мониторинг + кэш)
 
 ```bash
-bash "$REPO/scripts/start-all.sh"            # ОДНА команда (раунд 56): мониторинг + кэш + движок
-# Grafana -> http://localhost:3000 (анонимный Admin, без входа)
-# пошаговая альтернатива: start-observability.sh -> start-cache.sh -> start-all.sh
+bash "$REPO/scripts/start-observability.sh"   # Grafana -> http://localhost:3000 (анонимный Admin)
+bash "$REPO/scripts/start-cache.sh"           # сервис постоянного кэша
 ```
+
+Или просто выполните `start-all.sh` один раз на шаге 7 — он поднимет эти два
+сервиса, если их ещё нет (и пропустит, если уже запущены).
 
 Стек мониторинга поднимается ПЕРВЫМ: кэш сам находит OTel-коллектор и начинает
 отправлять метрики — флаг `USE_OBSERVABILITY` не нужен. Все порты стека

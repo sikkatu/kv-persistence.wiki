@@ -96,13 +96,14 @@ KVP_MODEL_DIR="$HOME/models/<your-model-dir>" bash "$REPO/scripts/preflight.sh"
 此处不需要手动复制：`setup-identity.sh`（步骤 3）已写入 digest；
 上面的命令只是确认它与模型目录一致。
 
-## 6. 先启动监控，再启动持久缓存服务
+## 6. 启动后台服务（监控 + 缓存）
 
 ```bash
-bash "$REPO/scripts/start-all.sh"            # 一条命令（第 56 轮）：监控 + 缓存 + 引擎
-# Grafana -> http://localhost:3000（匿名 Admin，免登录）
-# 分步替代：start-observability.sh -> start-cache.sh -> start-all.sh
+bash "$REPO/scripts/start-observability.sh"   # Grafana -> http://localhost:3000（匿名 Admin）
+bash "$REPO/scripts/start-cache.sh"           # 持久缓存服务
 ```
+
+或者直接在第 7 步执行一次 `start-all.sh` —— 它会自动启动这两个服务（已运行则跳过）。
 
 监控栈必须先启动：缓存会自动检测 OTel 收集器并推送指标——无需
 `USE_OBSERVABILITY` 标志。所有栈端口仅绑定 `127.0.0.1`。

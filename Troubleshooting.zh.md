@@ -7,7 +7,7 @@
 ```bash
 bash scripts/budget-report.sh status        # 占用、命名空间、磁盘空闲
 tail -n 100 "$KVP_CACHE_ROOT/lmcache-server.log"   # 缓存服务
-docker logs --tail 100 mimo-pro-tp4-kvp     # 引擎（kv-persistence 启动器）
+docker logs --tail 100 mimo-pro-tp4-hotsplit     # 引擎（kv-persistence 启动器）
 ```
 
 （`KVP_CACHE_ROOT` 定义在 `configs/generic/cache.env.local`。）
@@ -35,7 +35,7 @@ docker run --rm --entrypoint lmcache "$IMAGE" server --help
 ## 缓存服务已启动，但 vLLM 连不上
 
 1. 启动顺序：`start-cache.sh` 必须在 vLLM 启动器之前
-   （`run-vllm-with-persist.sh` 否则会拒绝启动）。
+   （否则启动会被拒绝）。
 2. 查看服务日志的错误行；两个进程使用同一主机网络 ——
    不要在不改两边的情况下更换请求端口。
 3. 用配方集成（`KV_PERSIST=1`）时：启动器应打印
