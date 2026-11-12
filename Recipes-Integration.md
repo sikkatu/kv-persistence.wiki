@@ -119,7 +119,7 @@ determines cache compatibility:
 | `--kv-transfer-config` | yes (LMCacheMPConnector) | no |
 | `--enable-prompt-tokens-details` | yes | no |
 | `--block-size` | 16 (pinned via `KV_PERSIST_BLOCK_SIZE`) | not passed (engine default) |
-| `MAX_NUM_SEQS` | 2 | 2 (env; user-verified: no speed loss, more convenient default) |
+| `MAX_NUM_SEQS` | 10 | 10 (env; default 10 since round 87 2026-11-12 -- only N<=2 measured, N=3..10 profiled by `concurrency-sweep.sh`, see the recipe's 'Concurrency' section) |
 | `KV_CACHE_DTYPE` | `auto` (resolves to model dtype) | `auto` (env) |
 | `MAX_MODEL_LEN` | 1048576 | 1048576 (env) |
 | identity gate | automatic (refuses on mismatch) | none |

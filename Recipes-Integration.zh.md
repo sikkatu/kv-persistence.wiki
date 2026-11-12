@@ -103,7 +103,7 @@ Legacy kv 启动器（`run-vllm-with-persist.sh`）已在第 80b 轮删除——
 | `--kv-transfer-config` | 是（LMCacheMPConnector） | 是（相同 JSON） | 无 |
 | `--enable-prompt-tokens-details` | 是 | 是 | 无 |
 | `--block-size` | 16（固定） | 16（固定，经 `KV_PERSIST_BLOCK_SIZE`） | 不传（引擎默认） |
-| `MAX_NUM_SEQS` | 2 | 2 | 2（env；用户实测：速度不受影响，默认值更方便） |
+| `MAX_NUM_SEQS` | 10 | 10 | 10（env；第 87 轮（2026-11-12）起默认 10 —— 仅实测 N<=2，N=3..10 由 `concurrency-sweep.sh` 实测，见配方「并发」章节） |
 | `KV_CACHE_DTYPE` | `auto`（解析为模型 dtype） | `auto`（解析为模型 dtype） | `auto`（env） |
 | `MAX_MODEL_LEN` | 1048576 | 1048576 | 1048576（env） |
 | 身份门禁 | 自动（不匹配则拒绝） | 手动提醒 | 无 |
