@@ -161,11 +161,14 @@ Preconditions for this step:
    ```bash
    export API_KEY="$(openssl rand -hex 24)"    # write it down
    ```
-3. `MODEL_DIR` -- usually nothing to do: it is resolved automatically from
-   the directory created in step 3 (`live/model_dir` is reused after the first
-   launch), so the identity built there and the weights loaded here match. Set
-   `MODEL_DIR` yourself only if you move the model; it must then still point at
-   the same directory used in step 3.
+3. `MODEL_DIR` -- usually nothing to do. Without it the launcher resolves the
+   model automatically: the identity pin (written by `setup-identity.sh` in
+   step 3) or the single model directory under `~/models`. `live/model_dir`
+   remembers the LAST model directory used at launch and is tried first on
+   the next run. Set `MODEL_DIR` explicitly when the model sits elsewhere or
+   several model directories exist under `~/models`; it must then match the
+   directory the step-3 identity was derived from. NOTE: `setup-identity.sh`
+   (step 3) verifies the identity -- it does NOT create or move any model.
 
 ```bash
 cd "$REPO"
@@ -175,8 +178,10 @@ That is the whole command (round 48) -- no exports, no flags. The launcher
 resolves everything by itself:
 * **IMAGE** -- from the recipe's `tp4.env.example` digest (then remembered in
   `live/image`);
-* **MODEL_DIR** -- from `live/model_dir` (set on first launch), the identity
-  pin, or the single model directory under `~/models`;
+* **MODEL_DIR** -- from `live/model_dir` (the LAST model directory used at
+  launch -- written on every run that resolves a model, so an experimental
+  export of MODEL_DIR becomes the remembered choice for the next run), then
+  the identity pin, or the single model directory under `~/models`;
 * **same-UID** is the DEFAULT -- the engine container runs as your `uid:gid`,
   no root anywhere (opt out with `KVP_SAME_UID=0` for the root fallback);
 * the codec defaults to **lossless zstd** -- `USE_LOSSLESS_SERDE` is no longer

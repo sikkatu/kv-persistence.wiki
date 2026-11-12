@@ -146,10 +146,13 @@ MISS。
    ```bash
    export API_KEY="$(openssl rand -hex 24)"    # 记下来
    ```
-3. `MODEL_DIR` —— 通常无需设置：它会从步骤 3 创建的目录自动解析
-   （首次启动后复用 `live/model_dir`），因此这里加载的权重与那里的身份
-   一致。仅当您移动模型时才需要手动设置 `MODEL_DIR`；此时它仍必须指向
-   与步骤 3 相同的目录。
+3. `MODEL_DIR` —— 通常无需设置。不设置时启动脚本会自动定位模型：
+   身份固定值（由步骤 3 的 `setup-identity.sh` 写入）或 `~/models`
+   下唯一的模型目录。`live/model_dir` 记住启动时**最近一次**使用的模型
+   目录，并在下次启动时优先尝试。若模型位于其他位置，或 `~/models` 下有
+   多个模型目录，请显式设置 `MODEL_DIR`；它必须与步骤 3 推导身份时用的
+   目录一致。注意：`setup-identity.sh`（步骤 3）只核验身份——它不创建、
+   也不移动任何模型目录。
 
 ```bash
 cd "$REPO"
@@ -157,8 +160,10 @@ bash "$REPO/scripts/start-all.sh"
 ```
 这就是全部命令（第 48 轮）——无需 export 和任何标志。启动器自动解析一切：
 * **IMAGE** —— 从配方的 `tp4.env.example` 摘要读取（然后记入 `live/image`）；
-* **MODEL_DIR** —— 从 `live/model_dir`（首次启动时写入）、身份固定值或
-  `~/models` 下唯一的模型目录读取；
+* **MODEL_DIR** —— 依次从 `live/model_dir`（**最近一次**启动使用的模型
+  目录——每次成功解析模型都会重写该文件，因此实验性的 `export MODEL_DIR=...`
+  会成为下次启动的记忆选项）、身份固定值或 `~/models` 下唯一的模型
+  目录读取；
 * **same-UID** 是默认模式——引擎容器以您的 `uid:gid` 运行，全程无需 root
   （如需 root：`KVP_SAME_UID=0`）；
 * 编解码器默认 **lossless zstd**——不再需要 `USE_LOSSLESS_SERDE`
