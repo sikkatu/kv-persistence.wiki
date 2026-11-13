@@ -141,6 +141,47 @@ Upstream вычищает их только при ЧИСТОЙ остановк
 В docker-режиме `start-cache.sh` сам переписывает `localhost` на
 `host.docker.internal`. Все порты стека — только 127.0.0.1 (loopback-контракт).
 
+## Пустой инференс-дашборд vLLM
+Дашборд **kv-persistence - Inference (vLLM + GPU)** (папка Grafana
+`kv-persistence`, uid `kvp-inference`) читает recording rules `kvp:vllm_*`,
+которые читают `/metrics` движка через релей. Если панели пустые:
+
+1. `bash observability/extras/check.sh --live` -- начните со строк FAIL/WARN:
+   скрипт сообщит, знает ли Prometheus цель `vllm`, отвечает ли релей и
+   вычислились ли recording rules.
+2. Движок поднят на нужном порту? (`printf 'PORT=%s\n' "${PORT:-30007}"`;
+   релей пробрасывает ровно на этот порт.)
+3. Extras-слой вообще развернулся? Строки `[extras]` в выводе `start-all.sh`.
+   `KVP_OBS_EXTRAS=0` отключает extras; чужой compose-стек (несовпадение метки)
+   заставляет скрипт не запускаться -- отказ пишется в лог.
+После ПЕРВОГО запуска с включёнными extras, если панели всё ещё пустые,
+перезагрузите Prometheus вручную: `docker kill -s HUP obs_prometheus` (или
+`docker restart obs_prometheus`). И `extras-up.sh`, и `start-all.sh` делают это
+автоматически.
+
+## Пустые панели GPU
+Ряду GPU нужен экспортёр: `dcgm-exporter` (по умолчанию) или
+`nvidia-smi-exporter` (`KVP_OBS_GPU_EXPORTER=smi`). Оба зависят от
+compose-профилей (`gpu` / `gpu-smi`):
+
+* `KVP_OBS_GPU=off` (или `auto`, не нашедший NVIDIA runtime) -- пустой ряд
+  ожидаем, `start-observability.sh` явно пишет сработавшую ветку.
+* НУЛЕВЫЕ или неверные значения значат, что экспортёр не отдаёт поле на этом
+  GPU/драйвере. Выполните `bash extras/check.sh --live`: секция «Дрейф метрик»
+  сравнивает живые имена с `extras/expected-metrics.txt`.
+* Под-ряд «SM active / DRAM active / PCIe» включается только опцией
+  `KVP_OBS_GPU_PROF=1` (добавляет `cap_add: SYS_ADMIN` -- см. раздел про
+  Caps-and-profiling в `extras/README.md`).
+
+## Что-то пропало после обновления Grafana/vLLM
+Дашборд читает ТОЛЬКО `kvp:*` recording rules, никогда сырые `vllm:*` /
+`DCGM_*`. При переименовании метрики меняется ОДНА строка в
+`observability/extras/rules.d/*.yml` (`or`-фолбэк-синтаксис уже используется
+в `gpu.yml`). Валидация -- `bash observability/extras/check.sh --static`.
+Если из Grafana исчез целый дашборд, проверьте блок провайдера `kvp-extras`
+в `observability/grafana/provisioning/dashboards/dashboards.yml` -- ключ
+`folder: kv-persistence` помещает дашборд в нужную папку.
+
 ## Матрица промахов кэша (почему кэш "перестал работать"?)
 
 Изменение ЛЮБОГО поля идентичности меняет пространство имён: старые записи кэша

@@ -145,6 +145,53 @@ and check `KVP_CACHE_ROOT/lmcache-server.log` for the `[kvp]` banner. In docker
 mode `start-cache.sh` rewrites `localhost` to `host.docker.internal`
 automatically. All stack ports are bound to 127.0.0.1 only (loopback contract).
 
+## The vLLM inference dashboard is empty
+The dashboard **kv-persistence - Inference (vLLM + GPU)** (Grafana folder
+`kv-persistence`, uid `kvp-inference`) reads the recording rules `kvp:vllm_*`,
+which read the engine's `/metrics` through the relay. If the panels are blank:
+
+1. `bash observability/extras/check.sh --live` -- start with the FAIL/WARN
+   lines: it tells you whether Prometheus knows the `vllm` target at all,
+   whether the relay answers, and whether the recording rules got evaluated.
+2. Is the engine really up on the expected port? (`printf 'PORT=%s\n'
+   "${PORT:-30007}"`; the relay forwards to exactly that port.)
+3. Did the extras layer deploy at all? Look for `[extras]` lines in the
+   `start-all.sh` output. `KVP_OBS_EXTRAS=0` disables it; a foreign compose
+   stack (label mismatch) makes it refuse to run -- that refusal is logged.
+After the FIRST extras-enabled start, reload Prometheus manually if the
+panels are still blank: `docker kill -s HUP obs_prometheus` (or
+`docker restart obs_prometheus`). Both `extras-up.sh` and `start-all.sh`
+already do this automatically -- a manual reload is only a fallback.
+
+## The GPU panels are empty
+The GPU row needs a GPU exporter: `dcgm-exporter` (default) or
+`nvidia-smi-exporter` (`KVP_OBS_GPU_EXPORTER=smi`). Both are profile-gated
+(compose profiles `gpu` / `gpu-smi`), so:
+
+* `KVP_OBS_GPU=off` (or `auto` finding no NVIDIA runtime) means the row is
+  expected to be empty -- `start-observability.sh` prints exactly which
+  branch it took ("GPU exporter skipped: ...").
+* ZERO or wrong numeric values (rather than emptiness) usually mean the
+  selected exporter does not expose the field on this GPU/driver. Run
+  `bash extras/check.sh --live`: the "metric drift" section compares live
+  series names against `extras/expected-metrics.txt` and reports what
+  disappeared or appeared after an upgrade.
+* The "SM active / DRAM active / PCIe" sub-row only lights up with
+  `KVP_OBS_GPU_PROF=1` (adds `cap_add: SYS_ADMIN` -- see the
+  Caps-and-profiling section of `extras/README.md`).
+
+## Something vanished after a Grafana/vLLM upgrade
+The dashboard reads ONLY `kvp:*` recording rules, never raw `vllm:*` /
+`DCGM_*` names. When an upgrade renames a metric, fix ONE line in
+`observability/extras/rules.d/vllm.yml` or `gpu.yml` (use the `or`-fallback
+syntax already present in `gpu.yml` for dual names). Validate with
+`bash observability/extras/check.sh --static` (it checks every `kvp:*` used
+by the dashboard exists as a rule). If the whole dashboard is gone from
+Grafana after an upgrade, verify the provisioning entry survives in the
+`kvp-extras` provider block of
+`observability/grafana/provisioning/dashboards/dashboards.yml` -- the
+`folder: kv-persistence` key places it in the right Grafana folder.
+
 ## Cache Miss Matrix (why did the cache "stop working"?)
 
 Changing ANY identity field rotates the cache namespace: the old cache entries

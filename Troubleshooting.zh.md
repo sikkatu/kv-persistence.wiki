@@ -127,6 +127,44 @@ python3 "$REPO/implementation/prompt_probe.py" --tokenizer "$MODEL_DIR" \
 横幅。Docker 模式下 `start-cache.sh` 会自动把 `localhost` 改写为
 `host.docker.internal`。栈的所有端口仅绑定 127.0.0.1（回环契约）。
 
+## vLLM 推理仪表盘空白
+仪表盘 **kv-persistence - Inference (vLLM + GPU)**（Grafana 文件夹
+`kv-persistence`，uid `kvp-inference`）读取 `kvp:vllm_*` recording rules，
+后者经中继读取引擎的 `/metrics`。面板空白时：
+
+1. `bash observability/extras/check.sh --live` 先看 FAIL/WARN：它会说明
+   Prometheus 是否识别 `vllm` 目标、中继是否响应、recording rules 是否求值。
+2. 引擎是否在预期端口启动？（`printf 'PORT=%s\n' "${PORT:-30007}"`；中继恰好
+   转发到该端口。）
+3. extras 层是否部署过？查看 `start-all.sh` 输出中的 `[extras]` 行。
+   `KVP_OBS_EXTRAS=0` 会禁用 extras；外部 compose 栈（label 不匹配）会让
+   脚本拒绝运行并记录原因。
+首次启用 extras 后若面板仍空白，手动重载 Prometheus：
+`docker kill -s HUP obs_prometheus`。该操作 `extras-up.sh` 与
+`start-all.sh` 均会自动完成。
+
+## GPU 面板空白
+GPU 行需要 GPU 导出器（dcgm-exporter 或 nvidia-smi-exporter，由
+`KVP_OBS_GPU_EXPORTER` 选择）。两者均由 compose profile 控制（gpu / gpu-smi）：
+
+* `KVP_OBS_GPU=off`（或 auto 未检测到 NVIDIA runtime）——行为空属预期，
+  `start-observability.sh` 会明确打印采取的分支。
+* 数值为零或错误说明导出器在该 GPU/驱动上未暴露字段。运行
+  `bash extras/check.sh --live`：「指标漂移」部分对比
+  `extras/expected-metrics.txt` 报告变化。
+* 「SM active / DRAM active / PCIe」子行仅在 `KVP_OBS_GPU_PROF=1` 时启用
+  （添加 `cap_add: SYS_ADMIN`，见 `extras/README.md` 的 Caps-and-profiling
+  一节）。
+
+## Grafana/vLLM 升级后某些内容消失
+仪表盘**只**读 `kvp:*` recording rules，绝不直读 `vllm:*` / `DCGM_*`。
+指标被重命名时，只需修改 `observability/extras/rules.d/*.yml` 中的一行
+（`gpu.yml` 已使用 `or`-回退语法处理双名）。校验：
+`bash observability/extras/check.sh --static`。若升级后整个仪表盘从 Grafana
+消失，请检查 `observability/grafana/provisioning/dashboards/dashboards.yml`
+中的 `kvp-extras` provider 块——`folder: kv-persistence` 键将仪表盘放入
+正确的文件夹。
+
 ## 缓存未命中矩阵（为什么缓存"失效"了？）
 
 改变任何身份字段都会更换命名空间：旧的缓存条目不会被删除，但无法再被寻址——

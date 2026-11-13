@@ -110,3 +110,23 @@ KVP_CACHE_BUDGET_GB=500 bash scripts/start-cache.sh
 
 Terminal exports do not persist — repeat them in new terminals
 (shell behaviour, not a bug).
+
+## Observability extras (`KVP_OBS_*`)
+
+The extras layer (inference dashboard `kv-persistence - Inference (vLLM + GPU)`,
+the vLLM metrics relay and the optional GPU exporter -- see
+`observability/extras/README.md`) is controlled by these variables. Exported
+variables win; every one has a working default, nothing here is mandatory:
+
+| variable | default | effect |
+|---|---|---|
+| `KVP_OBS_EXTRAS` | `1` | `0` = never deploy any extras service or dashboard; the base stack is untouched |
+| `KVP_OBS_GPU` | `auto` | `off` = no GPU exporter at all; `on` = force; `auto` = start one only when `nvidia-smi` and the NVIDIA container runtime are detected |
+| `KVP_OBS_GPU_EXPORTER` | `dcgm` | `smi` = use the `nvidia_gpu_exporter` fallback (no PCIe metrics) instead of DCGM |
+| `KVP_OBS_GPU_PROF` | `0` | `1` = enable the DCGM PROFIling fields (SM active / DRAM active / PCIe RX-TX). Adds `cap_add: SYS_ADMIN` to the exporter -- conflicts with Nsight/CUPTI tools (documented NVIDIA caveat) |
+| `KVP_OBS_RELAY_PORT` | `30008` | the metrics relay listen port (bound to the Docker bridge gateway address only, never 0.0.0.0) |
+
+```bash
+KVP_OBS_GPU=off bash scripts/start-all.sh      # no GPU telemetry
+KVP_OBS_EXTRAS=0 bash scripts/start-all.sh     # base stack only
+```

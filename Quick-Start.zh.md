@@ -108,6 +108,11 @@ bash "$REPO/scripts/start-cache.sh"           # 持久缓存服务
 
 或者直接在第 7 步执行一次 `start-all.sh` —— 它会自动启动这两个服务（已运行则跳过）。
 
+与 LMCache 仪表盘一起，同一次启动还会部署推理仪表盘
+**kv-persistence · Inference (vLLM + GPU)**——见 Grafana →
+Dashboards → 文件夹 `kv-persistence`。GPU 面板需要 GPU exporter
+（检测到时自动启用——见 `KVP_OBS_GPU`）。
+
 监控栈必须先启动：缓存会自动检测 OTel 收集器并推送指标——无需
 `USE_OBSERVABILITY` 标志。所有栈端口仅绑定 `127.0.0.1`。
 

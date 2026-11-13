@@ -111,3 +111,23 @@ KVP_CACHE_BUDGET_GB=500 bash scripts/start-cache.sh
 
 Export терминала неперсистентен — в новых терминалах повторите
 (так работает shell, это не баг).
+
+## Дополнения наблюдаемости (`KVP_OBS_*`)
+
+Слой extras (дашборд `kv-persistence - Inference (vLLM + GPU)`, реле метрик vLLM
+и опциональный GPU-экспортёр -- см. `observability/extras/README.md`)
+управляется этими переменными. Экспортированные переменные имеют приоритет;
+для каждой есть рабочее значение по умолчанию, ничего из этого не обязательно:
+
+| переменная | по умолчанию | эффект |
+|---|---|---|
+| `KVP_OBS_EXTRAS` | `1` | `0` = вообще не разворачивать extras (сервисы и дашборд); базовый стек не трогается |
+| `KVP_OBS_GPU` | `auto` | `off` = без GPU-экспортёра; `on` = принудительно; `auto` = запускать только при обнаруженных `nvidia-smi` и NVIDIA container runtime |
+| `KVP_OBS_GPU_EXPORTER` | `dcgm` | `smi` = запасной `nvidia_gpu_exporter` (без метрик PCIe) вместо DCGM |
+| `KVP_OBS_GPU_PROF` | `0` | `1` = профилирующие поля DCGM (SM active / DRAM active / PCIe RX-TX). Добавляет экспортёру `cap_add: SYS_ADMIN` — конфликтует с инструментами Nsight/CUPTI (документированное ограничение NVIDIA) |
+| `KVP_OBS_RELAY_PORT` | `30008` | порт релея метрик (привязывается только к адресу шлюза Docker bridge, никогда 0.0.0.0) |
+
+```bash
+KVP_OBS_GPU=off bash scripts/start-all.sh      # без телеметрии GPU
+KVP_OBS_EXTRAS=0 bash scripts/start-all.sh     # только базовый стек
+```

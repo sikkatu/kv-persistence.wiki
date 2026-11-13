@@ -117,6 +117,11 @@ bash "$REPO/scripts/start-cache.sh"           # the persistent cache service
 Or simply run `start-all.sh` once in step 7 -- it starts these two if they are
 not running yet (and skips them when they are).
 
+Alongside the LMCache dashboards, the same start also brings up the
+inference dashboard **kv-persistence \u00b7 Inference (vLLM + GPU)** -- see
+Grafana \u2192 Dashboards \u2192 folder `kv-persistence`. GPU panels need an
+NVIDIA GPU exporter (auto-on when detected -- see `KVP_OBS_GPU`).
+
 The monitoring stack comes FIRST: the cache auto-detects the OTel collector
 and starts pushing metrics -- no `USE_OBSERVABILITY` flag needed. All stack
 ports are bound to `127.0.0.1` only.

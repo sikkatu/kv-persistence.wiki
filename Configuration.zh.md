@@ -106,3 +106,22 @@ KVP_CACHE_BUDGET_GB=500 bash scripts/start-cache.sh
 ```
 
 终端的 export 不持久 —— 新终端中需重复执行（shell 的正常行为，不是 bug）。
+
+## 可观测性扩展（`KVP_OBS_*`）
+
+扩展层（推理仪表盘 `kv-persistence - Inference (vLLM + GPU)`、vLLM 指标中继和
+可选 GPU exporter——见 `observability/extras/README.md`）由以下变量控制。
+环境变量优先；每项都有可正常工作的默认值，没有必填项：
+
+| 变量 | 默认 | 效果 |
+|---|---|---|
+| `KVP_OBS_EXTRAS` | `1` | `0` = 完全部署 extras（服务和仪表盘）；基础栈不受影响 |
+| `KVP_OBS_GPU` | `auto` | `off` = 无 GPU exporter；`on` = 强制；`auto` = 仅当检测到 `nvidia-smi` 和 NVIDIA container runtime 时启动 |
+| `KVP_OBS_GPU_EXPORTER` | `dcgm` | `smi` = 使用备用 `nvidia_gpu_exporter`（无 PCIe 指标）替代 DCGM |
+| `KVP_OBS_GPU_PROF` | `0` | `1` = 启用 DCGM 性能剖析字段（SM active / DRAM active / PCIe RX-TX）。为 exporter 添加 `cap_add: SYS_ADMIN`——与 Nsight/CUPTI 工具冲突（NVIDIA 文档注明） |
+| `KVP_OBS_RELAY_PORT` | `30008` | 指标中继监听端口（仅绑定 Docker bridge 网关地址，绝不绑定 0.0.0.0） |
+
+```bash
+KVP_OBS_GPU=off bash scripts/start-all.sh      # 不收集 GPU 遥测
+KVP_OBS_EXTRAS=0 bash scripts/start-all.sh     # 仅保留基础栈
+```
