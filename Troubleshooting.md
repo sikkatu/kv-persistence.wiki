@@ -177,7 +177,7 @@ The GPU row needs a GPU exporter: `dcgm-exporter` (default) or
   series names against `extras/expected-metrics.txt` and reports what
   disappeared or appeared after an upgrade.
 * The "SM active / DRAM active / PCIe" sub-row only lights up with
-  `KVP_OBS_GPU_PROF=1` (adds `cap_add: SYS_ADMIN` -- see the
+  `KVP_OBS_GPU_PROF=1` (starts the `dcgm-exporter-prof` service with `cap_add: [SYS_ADMIN]` -- see the
   Caps-and-profiling section of `extras/README.md`).
 
 ## Something vanished after a Grafana/vLLM upgrade

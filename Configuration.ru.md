@@ -124,7 +124,7 @@ Export терминала неперсистентен — в новых тер�
 | `KVP_OBS_EXTRAS` | `1` | `0` = вообще не разворачивать extras (сервисы и дашборд); базовый стек не трогается |
 | `KVP_OBS_GPU` | `auto` | `off` = без GPU-экспортёра; `on` = принудительно; `auto` = запускать только при обнаруженных `nvidia-smi` и NVIDIA container runtime |
 | `KVP_OBS_GPU_EXPORTER` | `dcgm` | `smi` = запасной `nvidia_gpu_exporter` (без метрик PCIe) вместо DCGM |
-| `KVP_OBS_GPU_PROF` | `0` | `1` = профилирующие поля DCGM (SM active / DRAM active / PCIe RX-TX). Добавляет экспортёру `cap_add: SYS_ADMIN` — конфликтует с инструментами Nsight/CUPTI (документированное ограничение NVIDIA) |
+| `KVP_OBS_GPU_PROF` | `0` | `1` = профилирующие поля DCGM (SM active / DRAM active / PCIe RX-TX). Переключает на отдельный сервис `dcgm-exporter-prof` (профиль compose `gpu-prof`) с `cap_add: [SYS_ADMIN]` — конфликтует с инструментами Nsight/CUPTI (документированное ограничение NVIDIA). Базовый экспортёр работает без дополнительных возможностей |
 | `KVP_OBS_RELAY_PORT` | `30008` | порт релея метрик (привязывается только к адресу шлюза Docker bridge, никогда 0.0.0.0) |
 
 ```bash

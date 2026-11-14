@@ -170,7 +170,7 @@ compose-профилей (`gpu` / `gpu-smi`):
   GPU/драйвере. Выполните `bash extras/check.sh --live`: секция «Дрейф метрик»
   сравнивает живые имена с `extras/expected-metrics.txt`.
 * Под-ряд «SM active / DRAM active / PCIe» включается только опцией
-  `KVP_OBS_GPU_PROF=1` (добавляет `cap_add: SYS_ADMIN` -- см. раздел про
+  `KVP_OBS_GPU_PROF=1` (запускает сервис `dcgm-exporter-prof` с `cap_add: [SYS_ADMIN]` -- см. раздел про
   Caps-and-profiling в `extras/README.md`).
 
 ## Что-то пропало после обновления Grafana/vLLM

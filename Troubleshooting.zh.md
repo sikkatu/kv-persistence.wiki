@@ -153,7 +153,7 @@ GPU 行需要 GPU 导出器（dcgm-exporter 或 nvidia-smi-exporter，由
   `bash extras/check.sh --live`：「指标漂移」部分对比
   `extras/expected-metrics.txt` 报告变化。
 * 「SM active / DRAM active / PCIe」子行仅在 `KVP_OBS_GPU_PROF=1` 时启用
-  （添加 `cap_add: SYS_ADMIN`，见 `extras/README.md` 的 Caps-and-profiling
+  （启动 `dcgm-exporter-prof` 服务并添加 `cap_add: [SYS_ADMIN]`，见 `extras/README.md` 的 Caps-and-profiling
   一节）。
 
 ## Grafana/vLLM 升级后某些内容消失
