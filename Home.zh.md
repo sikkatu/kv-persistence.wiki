@@ -40,7 +40,7 @@
 
 ## 状态
 
-实现已完成，离线测试全部通过。精确数量（测试收集可复现）：本仓库收集 411 个测试，sikkatu/recipes 仓库 394 个。通过/跳过的多少取决于环境 —— 被跳过的测试需要 Docker、GPU 或实时缓存。在作者的完整测试台上：391 通过 / 20 跳过（kv-persistence），389 通过 / 5 跳过（recipes）；在没有 Docker 和 GPU 的容器中，同一批测试跳过更多（26 和 7）。请把 collected 视为固定数字，passed/skipped 以「操作者的测试台」为准。在 GPU 主机上以
+实现已完成，离线测试全部通过。精确数量（测试收集可复现）：本仓库收集 437 个测试，sikkatu/recipes 仓库 431 个。通过/跳过的多少取决于环境 —— 被跳过的测试需要 Docker、GPU 或实时缓存。2026-11-15 在没有 Docker 和 GPU 的容器中实测：412 通过 / 25 跳过（kv-persistence），426 通过 / 5 跳过（recipes）；在作者的完整测试台上跳过更少。请把 collected 视为固定数字，passed/skipped 以「操作者的测试台」为准。在 GPU 主机上以
 MiMo-V2.6-Pro 进行的验收测试已封装为
 `scripts/test-recovery.sh` / `scripts/benchmark.sh`，由运维方执行。
 未验证的功能都如实标注 —— 未经测试的东西绝不宣称可用。

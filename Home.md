@@ -43,7 +43,7 @@ Chat client → vLLM (TP4) → LMCacheMPConnector → lmcache server (separate p
 
 ## Status
 
-Implementation complete, offline tests green. Exact counts (test collection is reproducible): 411 tests collected in this repo and 394 in the sikkatu/recipes repo. How many PASS vs SKIP depends on the environment -- skipped tests need Docker, GPUs or the live cache. On the author's full stand 391 passed / 20 skipped (kv-persistence) and 389 passed / 5 skipped (recipes); on a container without Docker and GPU the SAME suites skip more (26 and 7). Treat collected as the fixed number and passed/skipped as "on the operator's stand". Acceptance hardware
+Implementation complete, offline tests green. Exact counts (test collection is reproducible): 437 tests collected in this repo and 431 in the sikkatu/recipes repo. How many PASS vs SKIP depends on the environment -- skipped tests need Docker, GPUs or the live cache. Measured 2026-11-15 in a container without Docker and GPU: 412 passed / 25 skipped (kv-persistence) and 426 passed / 5 skipped (recipes); on the author's full stand fewer tests skip. Treat collected as the fixed number and passed/skipped as "on the operator's stand". Acceptance hardware
 runs on 4× RTX PRO 6000 with MiMo-V2.6-Pro are scripted in
 `scripts/test-recovery.sh` / `scripts/benchmark.sh` and are run by the operator.
 Unverified capabilities are labelled honestly — untested things are never claimed
