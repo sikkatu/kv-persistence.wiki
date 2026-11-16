@@ -216,3 +216,4 @@ KV-блоки этого деплоя:
 сохраняйте `identity.env.local` рядом с каждым деплоем; ожидайте смену namespace
 при любом изменении аргументов движка и воспринимайте "кэш холодный после правки"
 как корректное ожидаемое поведение, а не ошибку.
+| в логе движка `lmcache_mp_adapter_race: dropped finished_sending/finished_recving ...` | сработала защита от гонки: retrieve/store упал (или клиент оборвал запрос во время retrieve), и поздний отчёт о передаче KV по этому запросу был подавлен, чтобы планировщик остался жив (апстрим LMCache #4185, временный патч до PR #4136) | смотрите `lmcache-server.log` на `Cannot store keys` / `Some keys not found during retrieve!` в этот момент; если движок всё же упал -- доказательства в `live/crash-*` (collect-crash-evidence.sh) |

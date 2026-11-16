@@ -196,3 +196,4 @@ GPU 行需要 GPU 导出器（dcgm-exporter 或 nvidia-smi-exporter，由
 实践建议：用 `setup-identity.sh` 的输出固定 `KVP_MODEL_REVISION`，随每次部署保存
 `identity.env.local`；只要改了引擎参数就预期命名空间改变——把"改完设置后缓存变冷"
 当作正确预期行为来处理，而不是 bug。
+| 引擎日志出现 `lmcache_mp_adapter_race: dropped finished_sending/finished_recving ...` | 竞态保护已触发：retrieve/store 失败（或客户端在 retrieve 期间断开），该请求的迟到 KV 传输报告被抑制以保住调度器（上游 LMCache #4185，PR #4136 之前的临时补丁） | 查看该时段 `lmcache-server.log` 中的 `Cannot store keys` / `Some keys not found during retrieve!`；若引擎仍崩溃，证据在 `live/crash-*`（collect-crash-evidence.sh） |

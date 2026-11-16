@@ -227,3 +227,4 @@ Practical advice: pin `KVP_MODEL_REVISION` via `setup-identity.sh` output and
 copy `identity.env.local` alongside each deployment; expect a namespace change
 whenever you change engine args and treat "cache is cold after my tweak" as the
 correct, expected outcome — not a bug.
+| engine log shows `lmcache_mp_adapter_race: dropped finished_sending/finished_recving ...` | the race guard fired: a retrieve/store failed (or the client aborted mid-retrieve) and the late KV-transfer report for that request was suppressed to keep the scheduler alive (upstream LMCache #4185, temp patch until PR #4136) | check `lmcache-server.log` for `Cannot store keys` / `Some keys not found during retrieve!` in that window; crash evidence if the engine died anyway lands in `live/crash-*` (collect-crash-evidence.sh) |
