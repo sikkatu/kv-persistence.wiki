@@ -118,7 +118,7 @@ KVP_CACHE_BUDGET_GB=500 bash scripts/start-cache.sh
 | `KVP_OBS_EXTRAS` | `1` | `0` = 完全部署 extras（服务和仪表盘）；基础栈不受影响 |
 | `KVP_OBS_GPU` | `auto` | `off` = 无 GPU exporter；`on` = 强制；`auto` = 仅当检测到 `nvidia-smi` 和 NVIDIA container runtime 时启动 |
 | `KVP_OBS_GPU_EXPORTER` | `dcgm` | `smi` = 使用备用 `nvidia_gpu_exporter`（无 PCIe 指标）替代 DCGM |
-| `KVP_OBS_GPU_PROF` | `0` | `1` = 启用 DCGM 性能剖析字段（SM active / DRAM active / PCIe RX-TX）。切换到专用的 `dcgm-exporter-prof` 服务（compose profile `gpu-prof`），该服务带有 `cap_add: [SYS_ADMIN]`——与 Nsight/CUPTI 工具冲突（NVIDIA 文档注明）。基础 exporter 始终不带额外权限 |
+| `KVP_OBS_GPU_PROF` | `1` | `1` = 启用 DCGM 性能剖析字段（SM active / DRAM active / PCIe RX-TX）。切换到专用的 `dcgm-exporter-prof` 服务（compose profile `gpu-prof`），该服务带有 `cap_add: [SYS_ADMIN]`——与 Nsight/CUPTI 工具冲突（NVIDIA 文档注明）。基础 exporter 始终不带额外权限 |
 | `KVP_OBS_RELAY_PORT` | `30008` | 指标中继监听端口（仅绑定 Docker bridge 网关地址，绝不绑定 0.0.0.0） |
 
 ```bash

@@ -158,6 +158,16 @@ which read the engine's `/metrics` through the relay. If the panels are blank:
 3. Did the extras layer deploy at all? Look for `[extras]` lines in the
    `start-all.sh` output. `KVP_OBS_EXTRAS=0` disables it; a foreign compose
    stack (label mismatch) makes it refuse to run -- that refusal is logged.
+4. **Host firewall** (observed on 2026-11-15): the target `vllm` reports
+   `down` with `context deadline exceeded` while the host itself gets 200
+   from the relay in 0.03s -- ufw drops traffic from the compose subnet.
+   Check from INSIDE: `docker exec obs_prometheus wget -T 4 -O /dev/null
+   http://<gw>:<relay-port>/metrics`. Fix with
+   `sudo ufw allow from <compose subnet> to 172.17.0.1 port 30008 proto tcp`
+   (the subnet is stable since round 90: `KVP_OBS_SUBNET`, default
+   172.30.200.0/24; `check.sh --live` and `start-observability.sh` print
+   the exact rule).
+
 After the FIRST extras-enabled start, reload Prometheus manually if the
 panels are still blank: `docker kill -s HUP obs_prometheus` (or
 `docker restart obs_prometheus`). Both `extras-up.sh` and `start-all.sh`

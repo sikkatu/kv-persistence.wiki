@@ -157,6 +157,15 @@ Upstream вычищает их только при ЧИСТОЙ остановк
 После ПЕРВОГО запуска с включёнными extras, если панели всё ещё пустые,
 перезагрузите Prometheus вручную: `docker kill -s HUP obs_prometheus` (или
 `docker restart obs_prometheus`). И `extras-up.sh`, и `start-all.sh` делают это
+4. **Файрвол хоста** (наблюдалось 2026-11-15): цель `vllm` в состоянии `down`
+   с `context deadline exceeded`, тогда как сам хост получает 200 от релея за
+   0.03 с -- ufw режет трафик из подсети compose. Проверьте ИЗНУТРИ:
+   `docker exec obs_prometheus wget -T 4 -O /dev/null http://<шлюз>:<порт>/metrics`.
+   Правило: `sudo ufw allow from <подсеть> to 172.17.0.1 port 30008 proto tcp`
+   (подсеть стабильна с раунда 90: `KVP_OBS_SUBNET`, по умолчанию
+   172.30.200.0/24; `check.sh --live` и `start-observability.sh` печатают
+   точную команду).
+
 автоматически.
 
 ## Пустые панели GPU

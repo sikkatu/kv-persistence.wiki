@@ -139,6 +139,14 @@ python3 "$REPO/implementation/prompt_probe.py" --tokenizer "$MODEL_DIR" \
 3. extras 层是否部署过？查看 `start-all.sh` 输出中的 `[extras]` 行。
    `KVP_OBS_EXTRAS=0` 会禁用 extras；外部 compose 栈（label 不匹配）会让
    脚本拒绝运行并记录原因。
+4. **主机防火墙**（2026-11-15 观察到）：`vllm` 目标 `down`，报
+   `context deadline exceeded`，但宿主机 curl relay 在 0.03s 内返回 200
+   —— ufw 丢弃了来自 compose 子网的流量。从容器内验证：
+   `docker exec obs_prometheus wget -T 4 -O /dev/null http://<网关>:<端口>/metrics`。
+   修复：`sudo ufw allow from <子网> to 172.17.0.1 port 30008 proto tcp`
+   （第 90 轮起子网固定：`KVP_OBS_SUBNET`，默认 172.30.200.0/24；
+   `check.sh --live` 与 `start-observability.sh` 会打印精确命令）。
+
 首次启用 extras 后若面板仍空白，手动重载 Prometheus：
 `docker kill -s HUP obs_prometheus`。该操作 `extras-up.sh` 与
 `start-all.sh` 均会自动完成。
