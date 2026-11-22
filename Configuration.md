@@ -125,6 +125,7 @@ variables win; every one has a working default, nothing here is mandatory:
 | `KVP_OBS_GPU_EXPORTER` | `dcgm` | `smi` = use the `nvidia_gpu_exporter` fallback (no PCIe metrics) instead of DCGM |
 | `KVP_OBS_GPU_PROF` | `1` | `1` = enable the DCGM PROFIling fields (SM active / DRAM active / PCIe RX-TX). Switches to a dedicated `dcgm-exporter-prof` service (compose profile `gpu-prof`) with `cap_add: [SYS_ADMIN]` -- conflicts with Nsight/CUPTI tools (documented NVIDIA caveat). The base exporter keeps NO extra capabilities |
 | `KVP_OBS_RELAY_PORT` | `30008` | the metrics relay listen port (bound to the Docker bridge gateway address only, never 0.0.0.0) |
+| `KVP_OBS_DIR` | `$ROOT/observability` | the observability directory `extras-up.sh` reads its templates from and writes its generated files (`targets/*.json`, `gpu/dcgm-counters.live.csv`) into. Used by the test suite to render into a tmp dir; operators leave it unset |
 
 ```bash
 KVP_OBS_GPU=off bash scripts/start-all.sh      # no GPU telemetry

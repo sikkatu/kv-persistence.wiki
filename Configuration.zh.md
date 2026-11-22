@@ -120,6 +120,7 @@ KVP_CACHE_BUDGET_GB=500 bash scripts/start-cache.sh
 | `KVP_OBS_GPU_EXPORTER` | `dcgm` | `smi` = 使用备用 `nvidia_gpu_exporter`（无 PCIe 指标）替代 DCGM |
 | `KVP_OBS_GPU_PROF` | `1` | `1` = 启用 DCGM 性能剖析字段（SM active / DRAM active / PCIe RX-TX）。切换到专用的 `dcgm-exporter-prof` 服务（compose profile `gpu-prof`），该服务带有 `cap_add: [SYS_ADMIN]`——与 Nsight/CUPTI 工具冲突（NVIDIA 文档注明）。基础 exporter 始终不带额外权限 |
 | `KVP_OBS_RELAY_PORT` | `30008` | 指标中继监听端口（仅绑定 Docker bridge 网关地址，绝不绑定 0.0.0.0） |
+| `KVP_OBS_DIR` | `$ROOT/observability` | `extras-up.sh` 读取模板并写入生成文件（`targets/*.json`、`gpu/dcgm-counters.live.csv`）的 observability 目录。测试套件用它渲染到临时目录；操作员无需设置 |
 
 ```bash
 KVP_OBS_GPU=off bash scripts/start-all.sh      # 不收集 GPU 遥测
