@@ -42,6 +42,21 @@ docker run --rm --entrypoint lmcache "$IMAGE" server --help
    `KV_PERSIST=1: attaching LMCache connector …` —— 若缺失，旋钮没传到启动器
    （检查 `tp4.env` 以及变量是否已导出）。
 
+## “the SERVER must answer mp_ping”（缓存服务就绪被拒）
+
+该拒绝意味着：缓存容器仍存活，但内部的服务器不响应 RPC
+（就绪门最多等待 `KVP_CACHE_READY_TIMEOUT`，默认 180 秒——该值较大，因为
+L1 64 GB 和 CUDA 初始化启动较慢）。
+排查位置：
+* `docker logs lmcache-kvp-server` — 容器自身输出；
+* `tail -60 /var/lib/kv-persistence/l2/lmcache-server.log` — 服务器日志
+  （拒绝时启动脚本也会打印新鲜的尾部日志）；
+* 若日志中有启动错误（适配器加载 / 端口占用）——先修它：就绪门在这些行上
+  也会拒绝；
+* 若消息是「the cache container ... is not running」或「was NOT created
+  within Ns」，则容器从未启动——查看日志尾部的 docker 错误
+  （`could not select device driver` = 缺少 NVIDIA container runtime / 驱动）。
+
 ## 重启后没有缓存命中（TTFT 没下降）
 
 按顺序检查：

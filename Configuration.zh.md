@@ -122,6 +122,14 @@ KVP_CACHE_BUDGET_GB=500 bash scripts/start-cache.sh
 | `KVP_OBS_RELAY_PORT` | `30008` | 指标中继监听端口（仅绑定 Docker bridge 网关地址，绝不绑定 0.0.0.0） |
 | `KVP_OBS_DIR` | `$ROOT/observability` | `extras-up.sh` 读取模板并写入生成文件（`targets/*.json`、`gpu/dcgm-counters.live.csv`）的 observability 目录。测试套件用它渲染到临时目录；操作员无需设置 |
 
+### 缓存服务就绪与停机计时器
+
+| 变量 | 默认 | 效果 |
+|---|---|---|
+| `KVP_CACHE_READY_TIMEOUT` | `180` | `start-cache.sh` 在启动后等待缓存服务器 RPC ping 应答的秒数（L1 64 GB + CUDA 初始化较慢）。倒计时为真实时间——单次 ping 失败可达 5 秒。拒绝信息指明失败的条件 |
+| `KVP_CACHE_CREATE_TIMEOUT` | `60` | 等待缓存容器被创建的秒数（`docker run` 异步分配 GPU）。区分「容器尚未创建」「docker run 客户端已退出」（如 `could not select device driver`）和「容器已退出」 |
+| `KVP_SMOKE_TERM_TIMEOUT` | `30` | `build-image.sh` 服务器 smoke 在 SIGTERM 后等待干净退出的秒数（退出码 0 或 143 + 两个停机标记）。必须为整数 >= 1 |
+
 ```bash
 KVP_OBS_GPU=off bash scripts/start-all.sh      # 不收集 GPU 遥测
 KVP_OBS_EXTRAS=0 bash scripts/start-all.sh     # 仅保留基础栈

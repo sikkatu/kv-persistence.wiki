@@ -127,6 +127,14 @@ variables win; every one has a working default, nothing here is mandatory:
 | `KVP_OBS_RELAY_PORT` | `30008` | the metrics relay listen port (bound to the Docker bridge gateway address only, never 0.0.0.0) |
 | `KVP_OBS_DIR` | `$ROOT/observability` | the observability directory `extras-up.sh` reads its templates from and writes its generated files (`targets/*.json`, `gpu/dcgm-counters.live.csv`) into. Used by the test suite to render into a tmp dir; operators leave it unset |
 
+### Cache-service readiness and shutdown timers
+
+| variable | default | effect |
+|---|---|---|
+| `KVP_CACHE_READY_TIMEOUT` | `180` | seconds `start-cache.sh` waits for the cache server to answer an RPC ping after start (L1 64 GB + CUDA init are slow). The countdown is REAL elapsed time -- a failing ping can take 5s per attempt. Refusal names the condition that failed |
+| `KVP_CACHE_CREATE_TIMEOUT` | `60` | seconds to wait for the cache CONTAINER to be created (`docker run` allocates GPUs asynchronously). Distinguishes "container not created yet" from "the docker-run client died" (e.g. `could not select device driver`) and from "container exited" |
+| `KVP_SMOKE_TERM_TIMEOUT` | `30` | seconds `build-image.sh`'s server smoke waits for a clean exit after SIGTERM (exit 0 or 143 + both shutdown markers). Must be an integer >= 1 |
+
 ```bash
 KVP_OBS_GPU=off bash scripts/start-all.sh      # no GPU telemetry
 KVP_OBS_EXTRAS=0 bash scripts/start-all.sh     # base stack only

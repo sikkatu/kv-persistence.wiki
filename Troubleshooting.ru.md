@@ -42,6 +42,22 @@ docker run --rm --entrypoint lmcache "$IMAGE" server --help
    `KV_PERSIST=1: attaching LMCache connector …` — нет строки = ручка не дошла до
    лаунчера (проверьте `tp4.env` и экспортированы ли переменные).
 
+## «the SERVER must answer mp_ping» (готовность сервиса кэша отклонена)
+
+Отказ означает: контейнер кэша ЖИВ, но сервер внутри не отвечает на RPC
+(гейт готовности ждёт до `KVP_CACHE_READY_TIMEOUT`, по умолчанию 180 с —
+лимит увеличен, потому что L1 64 ГБ и инициализация CUDA стартуют долго).
+Где смотреть:
+* `docker logs lmcache-kvp-server` — вывод самого контейнера;
+* `tail -60 /var/lib/kv-persistence/l2/lmcache-server.log` — лог сервера
+  (запуск также печатает свежий хвост при отказе);
+* если в логе ошибка старта (загрузка адаптера / занятие порта) — сначала
+  исправьте её: гейт уже отказывается на таких строках;
+* сообщение «the cache container ... is not running» или «was NOT created
+  within Ns» означает, что контейнер НЕ запустился — смотрите ошибку docker
+  в хвосте лога (`could not select device driver` = нет NVIDIA container
+  runtime / драйвера).
+
 ## После перезапуска нет попаданий (TTFT не падает)
 
 Проверяйте по порядку:

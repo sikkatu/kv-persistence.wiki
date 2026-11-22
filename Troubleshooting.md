@@ -43,6 +43,21 @@ If that works, adapt `scripts/start-cache.sh`'s `lmcache server` line to run ins
    `KV_PERSIST=1: attaching LMCache connector …` — if absent, the knob did not reach
    the launcher (check `tp4.env` and whether variables were exported).
 
+## "the SERVER must answer mp_ping" (cache service READY refused)
+This refusal means the cache CONTAINER is alive but the server inside is not
+answering RPC (the readiness gate waits up to `KVP_CACHE_READY_TIMEOUT`,
+default 180s -- raised because L1 64 GB + CUDA init are slow).
+Where to look:
+* `docker logs lmcache-kvp-server` -- the container's own output;
+* `tail -60 /var/lib/kv-persistence/l2/lmcache-server.log` -- the server log
+  (the launch also prints the fresh tail on refusal);
+* if the log mentions a startup error (adapter load / port bind), fix that
+  first -- the gate already refuses on those lines;
+* a "the cache container ... is not running" or "was NOT created within Ns"
+  message instead means the CONTAINER never started -- see the docker error
+  in the log tail (`could not select device driver` = missing NVIDIA
+  container runtime / driver).
+
 ## No cache hits after a restart (no TTFT drop)
 
 Check in order:
